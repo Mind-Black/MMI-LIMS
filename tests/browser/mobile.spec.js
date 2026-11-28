@@ -369,4 +369,121 @@ test.describe('Mobile UI/UX regressions', () => {
         await assertNoHorizontalOverflow(page);
         await addDialog.getByRole('button', { name: 'Close dialog' }).tap();
     });
+
+    test('All Bookings adapts between mobile cards (360x800) and sortable desktop table (1280x800)', async ({ page }) => {
+        const sampleBookings = [
+            {
+                id: 701,
+                tool_id: 1,
+                tool_name: 'Test equipment',
+                user_id: USER_ID,
+                user_name: 'Alice Researcher',
+                project: 'Photonics',
+                date: '2035-02-10',
+                time: '09:00',
+                end_time: '11:00',
+                starts_at: '2035-02-10T07:00:00Z',
+                ends_at: '2035-02-10T09:00:00Z',
+                status: 'confirmed',
+                created_at: '2026-11-20T10:00:00Z',
+            },
+            {
+                id: 702,
+                tool_id: 2,
+                tool_name: 'Atomic Force Microscope',
+                user_id: '22222222-2222-2222-2222-222222222222',
+                user_name: 'Bob Engineer',
+                project: 'Graphene',
+                date: '2035-02-11',
+                time: '13:00',
+                end_time: '14:30',
+                starts_at: '2035-02-11T11:00:00Z',
+                ends_at: '2035-02-11T12:30:00Z',
+                status: 'pending_approval',
+                created_at: '2026-11-21T10:00:00Z',
+            },
+        ];
+
+        await page.setViewportSize({ width: 360, height: 800 });
+        await setupSession(page, { role: 'admin', bookings: sampleBookings });
+        await page.goto('./?view=all_bookings');
+
+        await expect(page.getByRole('heading', { name: 'All Bookings' })).toBeVisible();
+        await expect(page.getByRole('region', { name: 'All bookings table' })).toBeHidden();
+        await expect(page.getByText('Alice Researcher').first()).toBeVisible();
+        await expect(page.getByText('Bob Engineer').first()).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+
+        const filtersToggle = page.getByRole('button', { name: /Date & Tool Filters/i });
+        await expect(filtersToggle).toHaveAttribute('aria-expanded', 'false');
+        await filtersToggle.tap();
+        await expect(filtersToggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByLabel('Start Date')).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+
+        await page.setViewportSize({ width: 1280, height: 800 });
+        const bookingsTable = page.getByRole('region', { name: 'All bookings table' });
+        await expect(bookingsTable).toBeVisible();
+        await expect(bookingsTable.locator('tbody tr')).toHaveCount(2);
+        await assertNoHorizontalOverflow(page);
+    });
+
+    test('InfrastructureManagement uses ConfirmModal for Delete and filters via KPI cards', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await setupSession(page, { role: 'admin' });
+        await page.goto('./?view=infrastructure');
+
+        const table = page.getByRole('region', { name: 'Laboratory infrastructure table' });
+        await expect(table.locator('tbody tr')).toHaveCount(2);
+
+        await page.getByRole('button', { name: /In Service/i }).click();
+        await expect(table.locator('tbody tr')).toHaveCount(1);
+        await expect(table.locator('tbody tr').first()).toContainText('Atomic Force Microscope');
+
+        await page.getByRole('button', { name: /Total Equipment/i }).click();
+        await expect(table.locator('tbody tr')).toHaveCount(2);
+
+        await page.getByRole('button', { name: 'Delete Test equipment' }).click();
+        const confirmDialog = page.getByRole('dialog', { name: 'Remove Equipment?' });
+        await expect(confirmDialog).toBeVisible();
+        await confirmDialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(confirmDialog).toHaveCount(0);
+    });
+
+    test('UserManagement docks inspector alongside directory on desktop (1280x800)', async ({ page }) => {
+        const users = [
+            {
+                id: '22222222-2222-2222-2222-222222222222',
+                first_name: 'Alice',
+                last_name: 'Alpha',
+                email: 'alice@example.com',
+                access_level: 'user',
+                is_approved: true,
+                licenses: { 1: 'level_3' },
+                projects: ['Photonics'],
+            },
+            {
+                id: '33333333-3333-3333-3333-333333333333',
+                first_name: 'Bob',
+                last_name: 'Beta',
+                email: 'bob@example.com',
+                access_level: 'user',
+                is_approved: true,
+                licenses: {},
+                projects: [],
+            },
+        ];
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await setupSession(page, { role: 'admin', users });
+        await page.goto('./?view=users');
+
+        const rows = page.locator('tbody tr');
+        await rows.nth(0).getByRole('button', { name: 'Manage Access' }).click();
+        await expect(page.getByRole('heading', { name: /Manage Access: Alice Alpha/ })).toBeVisible();
+
+        // Directory table remains unobstructed so clicking another user switches immediately
+        await rows.nth(1).getByRole('button', { name: 'Manage Access' }).click();
+        await expect(page.getByRole('heading', { name: /Manage Access: Bob Beta/ })).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+    });
 });

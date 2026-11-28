@@ -18,6 +18,13 @@ const licenseRank = {
     [TOOL_ACCESS_LEVELS.LEVEL_3]: 3,
 };
 
+const getUserInitials = (user) => {
+    const first = String(user?.first_name || '').trim()[0] || '';
+    const last = String(user?.last_name || '').trim()[0] || '';
+    if (first || last) return `${first}${last}`.toUpperCase();
+    return String(user?.email || 'U').trim()[0]?.toUpperCase() || 'U';
+};
+
 const countActiveLicenses = (licenses) => {
     if (!licenses) return 0;
     if (Array.isArray(licenses)) return licenses.length;
@@ -27,41 +34,63 @@ const countActiveLicenses = (licenses) => {
     return 0;
 };
 
-const getLicenseBreakdown = (licenses) => {
-    if (!licenses) return '0 licenses';
-    if (Array.isArray(licenses)) return `${licenses.length} (Level III)`;
+const getLicenseCounts = (licenses) => {
+    if (!licenses) return { level_1: 0, level_2: 0, level_3: 0, total: 0 };
+    if (Array.isArray(licenses)) {
+        return { level_1: 0, level_2: 0, level_3: licenses.length, total: licenses.length };
+    }
     if (typeof licenses === 'object') {
         const counts = { level_1: 0, level_2: 0, level_3: 0 };
         for (const lvl of Object.values(licenses)) {
             if (counts[lvl] !== undefined) counts[lvl]++;
         }
-        const total = counts.level_1 + counts.level_2 + counts.level_3;
-        if (total === 0) return 'No licenses';
-        const parts = [];
-        if (counts.level_3 > 0) parts.push(`${counts.level_3} L-III`);
-        if (counts.level_2 > 0) parts.push(`${counts.level_2} L-II`);
-        if (counts.level_1 > 0) parts.push(`${counts.level_1} L-I`);
-        return `${total} (${parts.join(', ')})`;
+        return { ...counts, total: counts.level_1 + counts.level_2 + counts.level_3 };
     }
-    return '0 licenses';
+    return { level_1: 0, level_2: 0, level_3: 0, total: 0 };
+};
+
+const LicensePills = ({ licenses }) => {
+    const counts = getLicenseCounts(licenses);
+    if (counts.total === 0) {
+        return <span className="text-xs text-gray-400 dark:text-gray-500 italic">No licenses</span>;
+    }
+    return (
+        <div className="flex flex-wrap items-center gap-1">
+            {counts.level_3 > 0 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/35 text-emerald-800 dark:text-emerald-300 tabular-nums">
+                    {counts.level_3} L-III
+                </span>
+            )}
+            {counts.level_2 > 0 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-blue-100 dark:bg-blue-900/35 text-blue-800 dark:text-blue-300 tabular-nums">
+                    {counts.level_2} L-II
+                </span>
+            )}
+            {counts.level_1 > 0 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/35 text-amber-800 dark:text-amber-300 tabular-nums">
+                    {counts.level_1} L-I
+                </span>
+            )}
+        </div>
+    );
 };
 
 const getRoleBadgeProps = (user) => {
     if (user?.is_super_admin) {
         return {
             label: 'Super Admin',
-            className: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300',
+            className: 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60',
         };
     }
     if (user?.access_level === 'admin') {
         return {
             label: 'admin',
-            className: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
+            className: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60',
         };
     }
     return {
         label: 'user',
-        className: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',
+        className: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60',
     };
 };
 
@@ -72,17 +101,21 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
     const [search, setSearch] = useState('');
     const [equipmentSearch, setEquipmentSearch] = useState('');
     const [equipmentSort, setEquipmentSort] = useState('name-asc');
+    const [licenseFilter, setLicenseFilter] = useState('all');
     const [approvalFilter, setApprovalFilter] = useState('all');
+    const [roleFilter, setRoleFilter] = useState('all');
     const [savingLicense, setSavingLicense] = useState(false);
     const [roleChangeTarget, setRoleChangeTarget] = useState(null);
     const [savingRole, setSavingRole] = useState(false);
-    const [page,setPage]=useState(0);
-    const [hasMore,setHasMore]=useState(false);
+    const [newProjectName, setNewProjectName] = useState('');
+    const [page, setPage] = useState(0);
+    const [hasMore, setHasMore] = useState(false);
     const [inviteModalOpen, setInviteModalOpen] = useState(false);
     const [pendingInvitations, setPendingInvitations] = useState([]);
     const [loadingInvitations, setLoadingInvitations] = useState(true);
     const [busyInvitationId, setBusyInvitationId] = useState(null);
-    const requestRef=useRef(0);
+    const requestRef = useRef(0);
+    const invitationsRef = useRef(null);
     const { showToast } = useToast();
 
     const fetchInvitations = useCallback(async () => {
@@ -105,6 +138,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
     useEffect(() => {
         fetchInvitations();
     }, [fetchInvitations]);
+
     const visibleEquipment = useMemo(() => {
         if (!selectedUser) return [];
 
@@ -114,6 +148,11 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                 value => String(value ?? '').toLowerCase().includes(query)
             ))
             .map(tool => ({ tool, currentLevel: getToolAccessLevel(selectedUser, tool.id) }))
+            .filter(({ currentLevel }) => {
+                if (licenseFilter === 'licensed') return currentLevel !== TOOL_ACCESS_LEVELS.NONE;
+                if (licenseFilter === 'unlicensed') return currentLevel === TOOL_ACCESS_LEVELS.NONE;
+                return true;
+            })
             .sort((a, b) => {
                 const byName = equipmentCollator.compare(a.tool.name, b.tool.name);
                 const byId = a.tool.id - b.tool.id;
@@ -128,40 +167,42 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                         return byName || byId;
                 }
             });
-    }, [equipmentSearch, equipmentSort, selectedUser, tools]);
+    }, [equipmentSearch, equipmentSort, licenseFilter, selectedUser, tools]);
 
     const toggleUserDetails = user => {
         setSelectedUser(selectedUser?.id === user.id ? null : user);
         setEquipmentSearch('');
         setEquipmentSort('name-asc');
+        setLicenseFilter('all');
+        setNewProjectName('');
     };
 
     // Fetch All Users (Directory query selects non-sensitive columns)
     const fetchUsers = useCallback(async () => {
         try {
             setLoading(true);
-            const request=++requestRef.current;
-            let query=supabase.from('profiles').select('id, first_name, last_name, email, phone, job_title, access_level, is_approved, is_super_admin, licenses, projects').order('last_name').order('id');
-            const term=search.trim().replace(/[^\p{L}\p{N} @._-]/gu,'').slice(0,100);
-            if(term) query=query.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%,job_title.ilike.%${term}%`);
-            if(approvalFilter!=='all') query=query.eq('is_approved',approvalFilter==='approved');
-            const {data:users,error}=await query.range(page*100,page*100+100);
-            if(error) throw error;
-            if(request!==requestRef.current)return;
-            setHasMore(users.length>100);
-            setAllUsers(users.slice(0,100));
+            const request = ++requestRef.current;
+            let query = supabase.from('profiles').select('id, first_name, last_name, email, phone, job_title, access_level, is_approved, is_super_admin, licenses, projects').order('last_name').order('id');
+            const term = search.trim().replace(/[^\p{L}\p{N} @._-]/gu, '').slice(0, 100);
+            if (term) query = query.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%,job_title.ilike.%${term}%`);
+            if (approvalFilter !== 'all') query = query.eq('is_approved', approvalFilter === 'approved');
+            const { data: users, error } = await query.range(page * 100, page * 100 + 100);
+            if (error) throw error;
+            if (request !== requestRef.current) return;
+            setHasMore(users.length > 100);
+            setAllUsers(users.slice(0, 100));
         } catch (error) {
             console.error('Error fetching users:', error);
             showToast('Failed to fetch users: ' + error.message, 'error');
         } finally {
             setLoading(false);
         }
-    }, [showToast,page,search,approvalFilter]);
+    }, [showToast, page, search, approvalFilter]);
 
     useEffect(() => {
-        const requests=requestRef;
-        const timer=setTimeout(fetchUsers,250);
-        return ()=>{clearTimeout(timer);requests.current++;};
+        const requests = requestRef;
+        const timer = setTimeout(fetchUsers, 250);
+        return () => { clearTimeout(timer); requests.current++; };
     }, [fetchUsers]);
 
     // Update access level for a tool (Level I, Level II, Level III, or None)
@@ -171,8 +212,8 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
 
         setSavingLicense(true);
         try {
-            const {data,error} = await supabase.rpc('set_user_tool_license',{p_user_id:userId,p_tool_id:toolId,p_level:newLevel});
-            if(error) throw error;
+            const { data, error } = await supabase.rpc('set_user_tool_license', { p_user_id: userId, p_tool_id: toolId, p_level: newLevel });
+            if (error) throw error;
             const finalLicenses = data.licenses;
             setAllUsers(prev => prev.map(u => u.id === userId ? { ...u, licenses: finalLicenses } : u));
             setSelectedUser(prev => prev?.id === userId ? { ...prev, licenses: finalLicenses } : prev);
@@ -257,10 +298,9 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
             return;
         }
 
-
         try {
             const { data, error } = await supabase
-                .rpc('edit_profile_assignment',{p_user_id:userId,p_kind:'project',p_value:projectName,p_add:true});
+                .rpc('edit_profile_assignment', { p_user_id: userId, p_kind: 'project', p_value: projectName, p_add: true });
 
             if (error) throw error;
             if (!data || data.length === 0) {
@@ -274,6 +314,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
             if (currentUser && currentUser.id === userId && onProfileUpdate) {
                 onProfileUpdate();
             }
+            setNewProjectName('');
             showToast('Project added successfully.', 'success');
         } catch (error) {
             console.error('Error adding project:', error);
@@ -285,10 +326,9 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
         const userToUpdate = allUsers.find(u => u.id === userId);
         if (!userToUpdate) return;
 
-
         try {
             const { data, error } = await supabase
-                .rpc('edit_profile_assignment',{p_user_id:userId,p_kind:'project',p_value:projectName,p_add:false});
+                .rpc('edit_profile_assignment', { p_user_id: userId, p_kind: 'project', p_value: projectName, p_add: false });
 
             if (error) throw error;
             if (!data || data.length === 0) {
@@ -344,369 +384,697 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
         }
     };
 
-    const filteredUsers=allUsers;
-    useEffect(()=>{setPage(0);},[search,approvalFilter]);
+    const filteredUsers = useMemo(() => {
+        if (roleFilter === 'all') return allUsers;
+        return allUsers.filter(u => {
+            const isAdmin = u.access_level === 'admin' || u.is_super_admin;
+            return roleFilter === 'admin' ? isAdmin : !isAdmin;
+        });
+    }, [allUsers, roleFilter]);
+
+    const directoryStats = useMemo(() => {
+        let pendingCount = 0;
+        let adminCount = 0;
+        for (const u of allUsers) {
+            if (!u.is_approved) pendingCount++;
+            if (u.access_level === 'admin' || u.is_super_admin) adminCount++;
+        }
+        return {
+            total: allUsers.length,
+            pendingCount,
+            adminCount
+        };
+    }, [allUsers]);
+
+    const hasActiveDirectoryFilters = Boolean(search.trim() || approvalFilter !== 'all' || roleFilter !== 'all');
+
+    const clearDirectoryFilters = () => {
+        setSearch('');
+        setApprovalFilter('all');
+        setRoleFilter('all');
+    };
+
+    useEffect(() => { setPage(0); }, [search, approvalFilter]);
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <h3 className="font-bold text-gray-800 dark:text-gray-200 transition-colors">User Management</h3>
+        <div className="space-y-5">
+            {/* Page Header */}
+            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800/60">
+                        <Icon className="fas fa-users-cog text-lg" />
+                    </div>
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+                            User Management
+                        </h1>
+                        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                            Approve researcher accounts, assign Level I–III equipment certifications, and manage administrator roles.
+                        </p>
+                    </div>
+                </div>
                 <button
                     type="button"
                     onClick={() => setInviteModalOpen(true)}
-                    className="btn btn-primary btn-sm flex items-center gap-2 self-start sm:self-auto"
+                    className="btn btn-primary btn-sm flex items-center justify-center gap-2 self-start sm:self-auto shrink-0"
                 >
                     <Icon className="fas fa-envelope-open-text" />
                     Invite User
                 </button>
-            </div>
-            <div className="card p-4 flex flex-col sm:flex-row gap-3">
-                <label className="flex-1 text-sm text-gray-700 dark:text-gray-200">Search users
-                    <input
-                        type="search"
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        className="input-field mt-1 text-base sm:text-sm"
-                        placeholder="Search name, job title, or email..."
-                    />
-                </label>
-                <label className="text-sm text-gray-700 dark:text-gray-200">Approval status
-                    <select
-                        value={approvalFilter}
-                        onChange={e => setApprovalFilter(e.target.value)}
-                        className="select-input block mt-1 w-full text-base sm:text-sm"
-                    >
-                        <option value="all">All</option>
-                        <option value="approved">Approved</option>
-                        <option value="pending">Pending</option>
-                    </select>
-                </label>
+            </header>
+
+            {/* Interactive KPI Summary Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <button
+                    type="button"
+                    onClick={() => { setApprovalFilter('all'); setRoleFilter('all'); }}
+                    aria-pressed={approvalFilter === 'all' && roleFilter === 'all'}
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-blue-500 ${
+                        approvalFilter === 'all' && roleFilter === 'all' ? 'ring-2 ring-blue-500/25' : 'hover:shadow-md'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Directory Users</span>
+                        <Icon className="fas fa-users-cog text-blue-500 text-xs" />
+                    </div>
+                    <div className="mt-1.5 text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
+                        {directoryStats.total}{hasMore ? '+' : ''}
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setApprovalFilter(prev => prev === 'pending' ? 'all' : 'pending')}
+                    aria-pressed={approvalFilter === 'pending'}
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 ${
+                        directoryStats.pendingCount > 0 ? 'border-l-amber-500' : 'border-l-gray-300 dark:border-l-gray-600'
+                    } ${approvalFilter === 'pending' ? 'ring-2 ring-amber-500/40 bg-amber-50/40 dark:bg-amber-900/10' : 'hover:shadow-md'}`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Pending Approval</span>
+                        <Icon className={`fas fa-user-check text-xs ${directoryStats.pendingCount > 0 ? 'text-amber-500' : 'text-gray-400'}`} />
+                    </div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className={`text-2xl font-bold tabular-nums ${directoryStats.pendingCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-gray-100'}`}>
+                            {directoryStats.pendingCount}
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                            {approvalFilter === 'pending' ? 'Filtered' : 'Click to filter'}
+                        </span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setRoleFilter(prev => prev === 'admin' ? 'all' : 'admin')}
+                    aria-pressed={roleFilter === 'admin'}
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-purple-500 ${
+                        roleFilter === 'admin' ? 'ring-2 ring-purple-500/40 bg-purple-50/30 dark:bg-purple-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Administrators</span>
+                        <Icon className="fas fa-shield-alt text-purple-500 text-xs" />
+                    </div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
+                            {directoryStats.adminCount}
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                            {roleFilter === 'admin' ? 'Filtered' : 'Click to filter'}
+                        </span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => invitationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    disabled={pendingInvitations.length === 0}
+                    className="card p-3.5 text-left transition-all border-l-4 border-l-indigo-500 hover:shadow-md disabled:opacity-75 disabled:cursor-default cursor-pointer"
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Pending Invitations</span>
+                        <Icon className="fas fa-paper-plane text-indigo-500 text-xs" />
+                    </div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                            {pendingInvitations.length}
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                            {pendingInvitations.length > 0 ? 'Jump to list' : 'None active'}
+                        </span>
+                    </div>
+                </button>
             </div>
 
-            <div className="card overflow-hidden">
-                {/* Mobile User Cards */}
-                <div className="lg:hidden divide-y dark:divide-gray-700">
-                    {filteredUsers.map(u => {
-                        const isSelected = selectedUser?.id === u.id;
-                        return (
-                            <div
-                                key={u.id}
-                                className={`p-4 space-y-2 text-sm text-gray-700 dark:text-gray-200 transition-colors ${isSelected ? 'bg-blue-50/70 dark:bg-blue-900/20 border-l-4 border-l-blue-600 dark:border-l-blue-400' : ''}`}
+            {/* Search & Filter Toolbar */}
+            <section aria-label="User directory filters" className="card p-4 space-y-3">
+                <div className="flex flex-col md:flex-row gap-3">
+                    <div className="flex-1 min-w-0">
+                        <label htmlFor="user-search-input" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                            Search users
+                        </label>
+                        <div className="relative">
+                            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-gray-400">
+                                <Icon className="fas fa-search text-xs" />
+                            </span>
+                            <input
+                                id="user-search-input"
+                                type="search"
+                                value={search}
+                                onChange={e => setSearch(e.target.value)}
+                                className="input-field pl-9 pr-9 text-base sm:text-sm"
+                                placeholder="Search name, job title, or email..."
+                            />
+                            {search && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch('')}
+                                    aria-label="Clear user search"
+                                    className="absolute inset-y-0 right-1.5 my-auto w-8 h-8 flex items-center justify-center rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer"
+                                >
+                                    <Icon className="fas fa-times text-xs" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:w-auto">
+                        <div>
+                            <label htmlFor="user-approval-filter" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                Approval status
+                            </label>
+                            <select
+                                id="user-approval-filter"
+                                value={approvalFilter}
+                                onChange={e => setApprovalFilter(e.target.value)}
+                                className="select-input block w-full text-base sm:text-sm"
                             >
-                                <div className="font-bold break-words">{u.first_name} {u.last_name}</div>
-                                {u.email && <div className="text-xs text-gray-500 dark:text-gray-400 break-all">{u.email}</div>}
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    {u.job_title && (
-                                        <span className="text-xs text-gray-600 dark:text-gray-300 mr-1">{u.job_title}</span>
-                                    )}
-                                    {(() => {
-                                        const roleBadge = getRoleBadgeProps(u);
-                                        return (
-                                            <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${roleBadge.className}`}>
-                                                {roleBadge.label}
-                                            </span>
-                                        );
-                                    })()}
-                                    {u.is_approved ? (
-                                        <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
-                                            Active
-                                        </span>
-                                    ) : (
-                                        <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300">
-                                            Pending
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="text-xs text-gray-500 dark:text-gray-400">
-                                    Equipment: {getLicenseBreakdown(u.licenses)}
-                                </div>
-                                <div className="flex gap-2 pt-1">
-                                    {!u.is_approved && (
-                                        <button
-                                            type="button"
-                                            onClick={() => handleApproveUser(u.id)}
-                                            className="btn btn-primary btn-sm flex-1 min-h-[44px] sm:min-h-[34px] inline-flex items-center justify-center"
-                                        >
-                                            Approve
-                                        </button>
-                                    )}
-                                    <button
-                                        type="button"
-                                        onClick={() => toggleUserDetails(u)}
-                                        className="btn btn-secondary btn-sm flex-1 min-h-[44px] sm:min-h-[34px] inline-flex items-center justify-center"
-                                    >
-                                        {isSelected ? 'Close' : 'Manage Access'}
-                                    </button>
-                                </div>
-                            </div>
-                        );
-                    })}
+                                <option value="all">All</option>
+                                <option value="approved">Approved</option>
+                                <option value="pending">Pending</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label htmlFor="user-role-filter" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                Role
+                            </label>
+                            <select
+                                id="user-role-filter"
+                                value={roleFilter}
+                                onChange={e => setRoleFilter(e.target.value)}
+                                className="select-input block w-full text-base sm:text-sm"
+                            >
+                                <option value="all">All Roles</option>
+                                <option value="admin">Administrators</option>
+                                <option value="user">Standard Users</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
-                {/* Desktop Users Table */}
-                <table className="hidden lg:table w-full text-left border-collapse">
-                    <thead className="bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 transition-colors">
-                        <tr>
-                            <th className="p-4 font-semibold text-gray-600 dark:text-gray-300">Name</th>
-                            <th className="p-4 font-semibold text-gray-600 dark:text-gray-300">Job Title</th>
-                            <th className="p-4 font-semibold text-gray-600 dark:text-gray-300">Role</th>
-                            <th className="p-4 font-semibold text-gray-600 dark:text-gray-300">Status</th>
-                            <th className="p-4 font-semibold text-gray-600 dark:text-gray-300">Equipment Access Levels</th>
-                            <th className="p-4 font-semibold text-gray-600 dark:text-gray-300 text-right">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filteredUsers.map(u => (
-                            <tr key={u.id} className="border-b dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <td className="p-4">
-                                    <div className="font-bold text-gray-800 dark:text-gray-200">{u.first_name} {u.last_name}</div>
-                                    {u.email && <div className="text-xs text-gray-400">{u.email}</div>}
-                                </td>
-                                <td className="p-4 text-gray-600 dark:text-gray-400">{u.job_title}</td>
-                                <td className="p-4">
-                                    {(() => {
-                                        const roleBadge = getRoleBadgeProps(u);
-                                        return (
-                                            <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${roleBadge.className}`}>
-                                                {roleBadge.label}
-                                            </span>
-                                        );
-                                    })()}
-                                </td>
-                                <td className="p-4">
-                                    {u.is_approved ? (
-                                        <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">Active</span>
-                                    ) : (
-                                        <button
-                                            onClick={() => handleApproveUser(u.id)}
-                                            className="px-2 py-1 rounded text-xs font-bold uppercase bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 hover:bg-yellow-200 dark:hover:bg-yellow-900/50 transition-colors"
-                                        >
-                                            Approve
-                                        </button>
-                                    )}
-                                </td>
-                                <td className="p-4 text-xs text-gray-700 dark:text-gray-300">
-                                    {getLicenseBreakdown(u.licenses)}
-                                </td>
-                                <td className="p-4 text-right">
-                                    <button
-                                        onClick={() => toggleUserDetails(u)}
-                                        className="btn btn-sm btn-ghost"
-                                    >
-                                        {selectedUser?.id === u.id ? 'Close' : 'Manage Access'}
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-                {filteredUsers.length === 0 && (
-                    <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                        {loading ? 'Loading users...' : allUsers.length ? 'No users match these filters.' : 'No users found.'}
-                    </div>
-                )}
-            </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                    <span role="status" className="tabular-nums font-medium">
+                        Showing {filteredUsers.length} {filteredUsers.length === 1 ? 'user' : 'users'}
+                    </span>
+                    {hasActiveDirectoryFilters && (
+                        <button
+                            type="button"
+                            onClick={clearDirectoryFilters}
+                            className="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer min-h-[32px] px-1"
+                        >
+                            Clear filters
+                        </button>
+                    )}
+                </div>
+            </section>
 
-            {/* Selected User Management Drawer */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={!page || loading}
-                    onClick={() => setPage(p => p - 1)}
-                >
-                    Previous users
-                </button>
-                <span>Page {page + 1}</span>
-                <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={!hasMore || loading}
-                    onClick={() => setPage(p => p + 1)}
-                >
-                    Next users
-                </button>
-            </div>
-            {selectedUser && (
-                <div
-                    className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:block lg:p-0"
-                    onClick={(e) => { if (e.target === e.currentTarget) setSelectedUser(null); }}
-                >
-                    <div className="card w-full max-w-3xl lg:max-w-none max-h-[90dvh] lg:max-h-none overflow-y-auto lg:overflow-visible modal-scroll rounded-t-2xl sm:rounded-xl lg:rounded-lg p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:pb-6 animate-fade-in space-y-6">
-                        <div className="sticky top-0 z-10 bg-white dark:bg-gray-800 -mx-4 px-4 pt-1 pb-3 sm:mx-0 sm:px-0 lg:static flex justify-between items-start gap-2 border-b dark:border-gray-700">
-                            <div className="min-w-0 flex-1">
-                                <h4 className="font-bold text-lg text-gray-800 dark:text-gray-200 break-words">
-                                    Manage Access: {selectedUser.first_name} {selectedUser.last_name}
-                                </h4>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">
-                                    {selectedUser.job_title && <>{selectedUser.job_title} &bull; </>}
-                                    <span className="break-all">{selectedUser.email || 'No email registered'}</span> &bull; Role: {selectedUser.is_super_admin ? 'Super Admin' : selectedUser.access_level}
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedUser(null)}
-                                aria-label="Close user details"
-                                className="btn-icon shrink-0"
-                            >
-                                <Icon className="fas fa-times" />
-                            </button>
+            {/* Master-Detail Split Workspace on Desktop (lg+), Stacked + Bottom Sheet on Mobile */}
+            <div className={selectedUser ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start' : 'space-y-4'}>
+                {/* Left Pane: User Directory */}
+                <div className={selectedUser ? 'lg:col-span-7 min-w-0 space-y-4' : 'space-y-4'}>
+                    <div className="card overflow-hidden">
+                        {/* Mobile User Cards (< lg) */}
+                        <div className="lg:hidden divide-y dark:divide-gray-700">
+                            {filteredUsers.map(u => {
+                                const isSelected = selectedUser?.id === u.id;
+                                const roleBadge = getRoleBadgeProps(u);
+                                return (
+                                    <div
+                                        key={u.id}
+                                        className={`p-4 space-y-3 text-sm text-gray-700 dark:text-gray-200 transition-colors ${isSelected ? 'bg-blue-50/70 dark:bg-blue-900/20 border-l-4 border-l-blue-600 dark:border-l-blue-400' : ''}`}
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            <div
+                                                aria-hidden="true"
+                                                className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0"
+                                            >
+                                                {getUserInitials(u)}
+                                            </div>
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                                <div className="font-bold text-gray-900 dark:text-gray-100 break-words">
+                                                    {u.first_name} {u.last_name}
+                                                </div>
+                                                {u.email && (
+                                                    <div className="text-xs text-gray-500 dark:text-gray-400 break-all">{u.email}</div>
+                                                )}
+                                                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                                    {u.job_title && (
+                                                        <span className="text-xs text-gray-600 dark:text-gray-300 mr-1">{u.job_title}</span>
+                                                    )}
+                                                    <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${roleBadge.className}`}>
+                                                        {roleBadge.label}
+                                                    </span>
+                                                    {u.is_approved ? (
+                                                        <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
+                                                            Active
+                                                        </span>
+                                                    ) : (
+                                                        <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300">
+                                                            Pending
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center justify-between gap-2 bg-gray-50/80 dark:bg-gray-900/40 px-3 py-2 rounded-lg border border-gray-100 dark:border-gray-700/70">
+                                            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Equipment:</span>
+                                            <LicensePills licenses={u.licenses} />
+                                        </div>
+
+                                        <div className="flex gap-2">
+                                            {!u.is_approved && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleApproveUser(u.id)}
+                                                    className="btn btn-primary btn-sm flex-1 min-h-[44px] inline-flex items-center justify-center"
+                                                >
+                                                    Approve
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleUserDetails(u)}
+                                                className="btn btn-secondary btn-sm flex-1 min-h-[44px] inline-flex items-center justify-center"
+                                            >
+                                                {isSelected ? 'Close' : 'Manage Access'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
 
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                            {/* Equipment Access Levels Section */}
-                            <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <h5 className="font-semibold text-gray-700 dark:text-gray-300">
-                                        Equipment Access Levels
-                                    </h5>
-                                    <span className="text-xs text-gray-500">
-                                        {countActiveLicenses(selectedUser.licenses)} active
-                                    </span>
-                                </div>
-
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                                    Set operator authorization tier: <strong>Level I</strong> (Training in progress), <strong>Level II</strong> (Supervised / Booking requires confirmation), or <strong>Level III</strong> (Independent operator).
-                                </p>
-
-                                <div className="flex flex-col sm:flex-row gap-3 mb-2">
-                                    <label className="min-w-0 flex-1 text-sm text-gray-700 dark:text-gray-200">
-                                        Search equipment
-                                        <input
-                                            type="search"
-                                            value={equipmentSearch}
-                                            onChange={e => setEquipmentSearch(e.target.value)}
-                                            className="input-field mt-1 text-base sm:text-sm"
-                                            placeholder="Name, ID, or category"
-                                        />
-                                    </label>
-                                    <label className="text-sm text-gray-700 dark:text-gray-200">
-                                        Sort equipment
-                                        <select
-                                            value={equipmentSort}
-                                            onChange={e => setEquipmentSort(e.target.value)}
-                                            className="select-input block mt-1 w-full text-base sm:text-sm"
-                                        >
-                                            <option value="name-asc">Name A–Z</option>
-                                            <option value="name-desc">Name Z–A</option>
-                                            <option value="category">Category, then name</option>
-                                            <option value="license">License level (highest first)</option>
-                                        </select>
-                                    </label>
-                                </div>
-                                <div className="flex items-center justify-between gap-2 mb-2 text-xs text-gray-500 dark:text-gray-400">
-                                    <span role="status">Showing {visibleEquipment.length} of {tools.length} equipment</span>
-                                    {equipmentSearch && (
-                                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEquipmentSearch('')}>
-                                            Clear equipment search
-                                        </button>
-                                    )}
-                                </div>
-                                {visibleEquipment.length === 0 && (
-                                    <p className="py-4 text-sm text-gray-500 dark:text-gray-400">
-                                        {tools.length ? 'No equipment matches your search.' : 'No equipment available.'}
-                                    </p>
-                                )}
-
-                                <ul aria-label="Equipment licenses" className="space-y-2.5 lg:max-h-96 lg:overflow-y-auto lg:pr-2 custom-scroll">
-                                    {visibleEquipment.map(({ tool, currentLevel }) => {
+                        {/* Desktop Users Table (lg+) */}
+                        <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label="User directory table">
+                            <table className="w-full text-left border-separate border-spacing-0 text-sm">
+                                <caption className="sr-only">Laboratory user directory</caption>
+                                <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 z-10 transition-colors">
+                                    <tr>
+                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                            Name
+                                        </th>
+                                        {!selectedUser && (
+                                            <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                                Job Title
+                                            </th>
+                                        )}
+                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                            Role
+                                        </th>
+                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                            Status
+                                        </th>
+                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                            Equipment Access Levels
+                                        </th>
+                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
+                                            Action
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredUsers.map(u => {
+                                        const isSelected = selectedUser?.id === u.id;
+                                        const roleBadge = getRoleBadgeProps(u);
                                         return (
-                                            <li
-                                                key={tool.id}
-                                                className="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40 space-y-2"
+                                            <tr
+                                                key={u.id}
+                                                className={`transition-colors ${
+                                                    isSelected
+                                                        ? 'bg-blue-50/80 dark:bg-blue-900/25'
+                                                        : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                                                }`}
                                             >
-                                                <div className="flex justify-between items-start gap-2">
-                                                    <div className="min-w-0">
-                                                        <span className="font-medium text-sm text-gray-800 dark:text-gray-200">
-                                                            {tool.name}
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0"
+                                                        >
+                                                            {getUserInitials(u)}
                                                         </span>
-                                                        <span className="text-xs text-gray-500 ml-2">
-                                                            ({tool.category})
-                                                        </span>
+                                                        <div className="min-w-0">
+                                                            <div className="font-bold text-gray-800 dark:text-gray-200 truncate">
+                                                                {u.first_name} {u.last_name}
+                                                            </div>
+                                                            {u.email && (
+                                                                <div className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[220px]">
+                                                                    {u.email}
+                                                                </div>
+                                                            )}
+                                                            {selectedUser && u.job_title && (
+                                                                <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                                                                    {u.job_title}
+                                                                </div>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                    {!tool.license_req && (
-                                                        <span className="shrink-0 text-[11px] font-semibold text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded">
-                                                            Open Access
+                                                </td>
+                                                {!selectedUser && (
+                                                    <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 text-gray-600 dark:text-gray-400 text-xs">
+                                                        {u.job_title || <span className="text-gray-400 italic">—</span>}
+                                                    </td>
+                                                )}
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                    <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${roleBadge.className}`}>
+                                                        {roleBadge.label}
+                                                    </span>
+                                                </td>
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                    {u.is_approved ? (
+                                                        <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
+                                                            Active
                                                         </span>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleApproveUser(u.id)}
+                                                            className="px-2.5 py-1 rounded text-xs font-bold uppercase bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 hover:bg-yellow-200 dark:hover:bg-yellow-900/50 transition-colors cursor-pointer"
+                                                        >
+                                                            Approve
+                                                        </button>
                                                     )}
-                                                </div>
-
-                                                {/* 4-Option Segmented Control */}
-                                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white dark:bg-gray-900 p-1.5 rounded-lg border dark:border-gray-700 text-xs">
+                                                </td>
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70">
+                                                    <LicensePills licenses={u.licenses} />
+                                                </td>
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
                                                     <button
                                                         type="button"
-                                                        disabled={savingLicense}
-                                                        onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.NONE)}
-                                                        className={`min-h-[44px] sm:min-h-[34px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center ${currentLevel === TOOL_ACCESS_LEVELS.NONE ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
-                                                        title="No access granted"
+                                                        onClick={() => toggleUserDetails(u)}
+                                                        aria-pressed={isSelected}
+                                                        className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline-primary'}`}
                                                     >
-                                                        None
+                                                        {isSelected ? 'Close' : 'Manage Access'}
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={savingLicense}
-                                                        onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_1)}
-                                                        className={`min-h-[44px] sm:min-h-[34px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-amber-50 dark:hover:bg-amber-900/20'}`}
-                                                        title="Level I: Undergoing training (No booking permitted)"
-                                                    >
-                                                        <Icon className="fas fa-user-graduate text-[10px]" />
-                                                        Level I
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={savingLicense}
-                                                        onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_2)}
-                                                        className={`min-h-[44px] sm:min-h-[34px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}
-                                                        title="Level II: Supervised (Booking holds slot tentatively, requires Tool Responsible confirmation)"
-                                                    >
-                                                        <Icon className="fas fa-user-check text-[10px]" />
-                                                        Level II
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={savingLicense}
-                                                        onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_3)}
-                                                        className={`min-h-[44px] sm:min-h-[34px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3 ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-green-50 dark:hover:bg-green-900/20'}`}
-                                                        title="Level III: Independent operator (Direct booking permitted)"
-                                                    >
-                                                        <Icon className="fas fa-award text-[10px]" />
-                                                        Level III
-                                                    </button>
-                                                </div>
-
-                                                {/* Helper Description for current level */}
-                                                <div className="text-[11px] text-gray-500 dark:text-gray-400 px-1">
-                                                    {currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1 && (
-                                                        <span className="text-amber-700 dark:text-amber-300 flex items-center gap-1">
-                                                            <Icon className="fas fa-info-circle text-[10px]" />
-                                                            Level I: User is registered for training. Equipment booking is restricted.
-                                                        </span>
-                                                    )}
-                                                    {currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 && (
-                                                        <span className="text-blue-700 dark:text-blue-300 flex items-center gap-1">
-                                                            <Icon className="fas fa-info-circle text-[10px]" />
-                                                            Level II: User can book; reservations are held tentatively until confirmed by a Tool Responsible.
-                                                        </span>
-                                                    )}
-                                                    {currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3 && (
-                                                        <span className="text-green-700 dark:text-green-300 flex items-center gap-1">
-                                                            <Icon className="fas fa-check-circle text-[10px]" />
-                                                            Level III: Fully certified for independent reservations.
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </li>
+                                                </td>
+                                            </tr>
                                         );
                                     })}
-                                </ul>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {filteredUsers.length === 0 && (
+                            <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+                                {loading ? 'Loading users...' : (allUsers.length || hasActiveDirectoryFilters) ? 'No users match these filters.' : 'No users found.'}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Pagination Controls */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
+                        <button
+                            type="button"
+                            className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[34px]"
+                            disabled={!page || loading}
+                            onClick={() => setPage(p => p - 1)}
+                        >
+                            Previous users
+                        </button>
+                        <span className="tabular-nums font-medium">Page {page + 1}</span>
+                        <button
+                            type="button"
+                            className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[34px]"
+                            disabled={!hasMore || loading}
+                            onClick={() => setPage(p => p + 1)}
+                        >
+                            Next users
+                        </button>
+                    </div>
+                </div>
+
+                {/* Right Pane (lg+ Sticky Docked Inspector) / Mobile Bottom Sheet (< lg) */}
+                {selectedUser && (
+                    <div
+                        className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:block lg:p-0 lg:col-span-5 lg:sticky lg:top-4"
+                        onClick={(e) => { if (e.target === e.currentTarget) setSelectedUser(null); }}
+                    >
+                        <div className="card w-full max-w-3xl lg:max-w-none max-h-[90dvh] lg:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-xl lg:rounded-xl pb-[env(safe-area-inset-bottom)] lg:pb-0 animate-fade-in border-t-4 border-t-blue-600 dark:border-t-blue-500">
+                            {/* Mobile Sheet Handle */}
+                            <div className="lg:hidden flex justify-center pt-2 pb-1 shrink-0" aria-hidden="true">
+                                <span className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-600" />
                             </div>
 
-                            {/* Role & Projects Section */}
-                            <div className="space-y-6">
-                                {/* Account Role Section */}
-                                <div className="p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/40 space-y-3">
+                            {/* Sticky Inspector Header */}
+                            <div className="px-4 sm:px-5 py-3.5 bg-white dark:bg-gray-800 border-b dark:border-gray-700 flex items-start justify-between gap-3 shrink-0">
+                                <div className="flex items-start gap-3 min-w-0 flex-1">
+                                    <div
+                                        aria-hidden="true"
+                                        className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-sm shrink-0"
+                                    >
+                                        {getUserInitials(selectedUser)}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <h2 className="font-bold text-base sm:text-lg text-gray-900 dark:text-gray-100 break-words leading-snug">
+                                            Manage Access: {selectedUser.first_name} {selectedUser.last_name}
+                                        </h2>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">
+                                            {selectedUser.job_title && <>{selectedUser.job_title} &bull; </>}
+                                            <span className="break-all">{selectedUser.email || 'No email registered'}</span> &bull; Role: {selectedUser.is_super_admin ? 'Super Admin' : selectedUser.access_level}
+                                        </p>
+                                        {!selectedUser.is_approved && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleApproveUser(selectedUser.id)}
+                                                className="mt-2 btn btn-primary btn-sm min-h-[36px] text-xs inline-flex items-center gap-1.5"
+                                            >
+                                                <Icon className="fas fa-user-check text-xs" />
+                                                Approve Account
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedUser(null)}
+                                    aria-label="Close user details"
+                                    className="btn-icon shrink-0"
+                                >
+                                    <Icon className="fas fa-times" />
+                                </button>
+                            </div>
+
+                            {/* Scrollable Inspector Body */}
+                            <div className="flex-1 overflow-y-auto modal-scroll custom-scroll p-4 sm:p-5 space-y-6">
+                                {/* Equipment Access Levels Section */}
+                                <section aria-labelledby="inspector-licenses-heading" className="space-y-3">
                                     <div className="flex items-center justify-between gap-2">
-                                        <h5 className="font-semibold text-gray-700 dark:text-gray-300">Account Role</h5>
+                                        <h3 id="inspector-licenses-heading" className="font-semibold text-sm text-gray-800 dark:text-gray-200">
+                                            Equipment Access Levels
+                                        </h3>
+                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 tabular-nums">
+                                            {countActiveLicenses(selectedUser.licenses)} active
+                                        </span>
+                                    </div>
+
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        Set operator authorization tier: <strong>Level I</strong> (Training in progress), <strong>Level II</strong> (Supervised / Booking requires confirmation), or <strong>Level III</strong> (Independent operator).
+                                    </p>
+
+                                    <div className="flex flex-col sm:flex-row gap-2.5">
+                                        <div className="min-w-0 flex-1">
+                                            <label htmlFor="equipment-license-search" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                                Search equipment
+                                            </label>
+                                            <input
+                                                id="equipment-license-search"
+                                                type="search"
+                                                value={equipmentSearch}
+                                                onChange={e => setEquipmentSearch(e.target.value)}
+                                                className="input-field text-base sm:text-sm"
+                                                placeholder="Name, ID, or category"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="equipment-license-sort" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                                                Sort equipment
+                                            </label>
+                                            <select
+                                                id="equipment-license-sort"
+                                                value={equipmentSort}
+                                                onChange={e => setEquipmentSort(e.target.value)}
+                                                className="select-input block w-full text-base sm:text-sm"
+                                            >
+                                                <option value="name-asc">Name A–Z</option>
+                                                <option value="name-desc">Name Z–A</option>
+                                                <option value="category">Category, then name</option>
+                                                <option value="license">License level (highest first)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-0.5 gap-0.5">
+                                            {[
+                                                { id: 'all', label: 'All' },
+                                                { id: 'licensed', label: 'Licensed' },
+                                                { id: 'unlicensed', label: 'Unlicensed' }
+                                            ].map(opt => (
+                                                <button
+                                                    key={opt.id}
+                                                    type="button"
+                                                    aria-pressed={licenseFilter === opt.id}
+                                                    onClick={() => setLicenseFilter(opt.id)}
+                                                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer min-h-[32px] ${
+                                                        licenseFilter === opt.id
+                                                            ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-xs font-semibold'
+                                                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                                    }`}
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                                            <span role="status" className="tabular-nums">
+                                                Showing {visibleEquipment.length} of {tools.length} equipment
+                                            </span>
+                                            {equipmentSearch && (
+                                                <button
+                                                    type="button"
+                                                    className="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
+                                                    onClick={() => setEquipmentSearch('')}
+                                                >
+                                                    Clear equipment search
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {visibleEquipment.length === 0 ? (
+                                        <p className="py-4 text-sm text-center text-gray-500 dark:text-gray-400 border border-dashed dark:border-gray-700 rounded-lg">
+                                            {tools.length ? 'No equipment matches your search.' : 'No equipment available.'}
+                                        </p>
+                                    ) : (
+                                        <ul aria-label="Equipment licenses" className="space-y-2.5 lg:max-h-96 lg:overflow-y-auto lg:pr-1 custom-scroll">
+                                            {visibleEquipment.map(({ tool, currentLevel }) => {
+                                                return (
+                                                    <li
+                                                        key={tool.id}
+                                                        className="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30 space-y-2"
+                                                    >
+                                                        <div className="flex justify-between items-start gap-2">
+                                                            <div className="min-w-0">
+                                                                <span className="font-semibold text-sm text-gray-800 dark:text-gray-200">
+                                                                    {tool.name}
+                                                                </span>
+                                                                <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
+                                                                    ({tool.category})
+                                                                </span>
+                                                            </div>
+                                                            {!tool.license_req && (
+                                                                <span className="shrink-0 text-[11px] font-semibold text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded">
+                                                                    Open Access
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        {/* 4-Option Segmented Control */}
+                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white dark:bg-gray-900 p-1.5 rounded-lg border dark:border-gray-700 text-xs">
+                                                            <button
+                                                                type="button"
+                                                                disabled={savingLicense}
+                                                                aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.NONE}
+                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.NONE)}
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.NONE ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+                                                                title="No access granted"
+                                                            >
+                                                                None
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={savingLicense}
+                                                                aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1}
+                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_1)}
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-amber-50 dark:hover:bg-amber-900/20'}`}
+                                                                title="Level I: Undergoing training (No booking permitted)"
+                                                            >
+                                                                <Icon className="fas fa-user-graduate text-[10px]" />
+                                                                Level I
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={savingLicense}
+                                                                aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2}
+                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_2)}
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}
+                                                                title="Level II: Supervised (Booking holds slot tentatively, requires Tool Responsible confirmation)"
+                                                            >
+                                                                <Icon className="fas fa-user-check text-[10px]" />
+                                                                Level II
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={savingLicense}
+                                                                aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3}
+                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_3)}
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3 ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-green-50 dark:hover:bg-green-900/20'}`}
+                                                                title="Level III: Independent operator (Direct booking permitted)"
+                                                            >
+                                                                <Icon className="fas fa-award text-[10px]" />
+                                                                Level III
+                                                            </button>
+                                                        </div>
+
+                                                        {/* Helper Description for current level */}
+                                                        {currentLevel !== TOOL_ACCESS_LEVELS.NONE && (
+                                                            <div className="text-[11px] px-1">
+                                                                {currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1 && (
+                                                                    <span className="text-amber-700 dark:text-amber-300 flex items-center gap-1">
+                                                                        <Icon className="fas fa-info-circle text-[10px] shrink-0" />
+                                                                        Level I: User is registered for training. Equipment booking is restricted.
+                                                                    </span>
+                                                                )}
+                                                                {currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 && (
+                                                                    <span className="text-blue-700 dark:text-blue-300 flex items-center gap-1">
+                                                                        <Icon className="fas fa-info-circle text-[10px] shrink-0" />
+                                                                        Level II: User can book; reservations are held tentatively until confirmed by a Tool Responsible.
+                                                                    </span>
+                                                                )}
+                                                                {currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3 && (
+                                                                    <span className="text-green-700 dark:text-green-300 flex items-center gap-1">
+                                                                        <Icon className="fas fa-check-circle text-[10px] shrink-0" />
+                                                                        Level III: Fully certified for independent reservations.
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    )}
+                                </section>
+
+                                {/* Account Role Section */}
+                                <section aria-labelledby="inspector-role-heading" className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30 space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <h3 id="inspector-role-heading" className="font-semibold text-sm text-gray-800 dark:text-gray-200">
+                                            Account Role
+                                        </h3>
                                         {(() => {
                                             const roleBadge = getRoleBadgeProps(selectedUser);
                                             return (
@@ -757,75 +1125,73 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                             </button>
                                         </div>
                                     )}
-                                </div>
+                                </section>
 
                                 {/* Projects Section */}
-                                <div>
-                                    <h5 className="font-semibold text-gray-700 dark:text-gray-300 mb-2">Assigned Projects</h5>
-                                <div className="flex gap-2 mb-2">
-                                    <input
-                                        aria-label="New project name"
-                                        type="text"
-                                        placeholder="New Project Name"
-                                        className="input-field flex-1 min-w-0"
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                const val = e.target.value.trim();
-                                                if (val) {
-                                                    handleProjectAdd(selectedUser.id, val);
-                                                    e.target.value = '';
+                                <section aria-labelledby="inspector-projects-heading" className="space-y-2.5">
+                                    <h3 id="inspector-projects-heading" className="font-semibold text-sm text-gray-800 dark:text-gray-200">
+                                        Assigned Projects
+                                    </h3>
+                                    <div className="flex gap-2">
+                                        <input
+                                            aria-label="New project name"
+                                            type="text"
+                                            placeholder="New Project Name"
+                                            value={newProjectName}
+                                            onChange={(e) => setNewProjectName(e.target.value)}
+                                            className="input-field flex-1 min-w-0 text-base sm:text-sm"
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    const val = newProjectName.trim();
+                                                    if (val) handleProjectAdd(selectedUser.id, val);
                                                 }
-                                            }
-                                        }}
-                                        id="new-project-input"
-                                    />
-                                    <button
-                                        type="button"
-                                        className="btn btn-primary btn-sm shrink-0"
-                                        onClick={() => {
-                                            const input = document.getElementById('new-project-input');
-                                            if (input && input.value.trim()) {
-                                                handleProjectAdd(selectedUser.id, input.value.trim());
-                                                input.value = '';
-                                            }
-                                        }}
-                                    >
-                                        Add
-                                    </button>
-                                </div>
-                                <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
-                                    {selectedUser.projects?.map((proj, idx) => (
-                                        <span key={idx} className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-1 rounded text-xs flex items-center gap-1 break-all">
-                                            <span>{proj}</span>
-                                            <button
-                                                type="button"
-                                                aria-label={`Remove project ${proj}`}
-                                                className="inline-flex items-center justify-center min-w-[32px] min-h-[32px] -mr-1.5 rounded hover:bg-red-100 dark:hover:bg-red-900/30 hover:text-red-600 cursor-pointer"
-                                                onClick={() => handleProjectRemove(selectedUser.id, proj)}
-                                            >
-                                                <Icon className="fas fa-times text-xs" />
-                                            </button>
-                                        </span>
-                                    ))}
-                                    {(!selectedUser.projects || selectedUser.projects.length === 0) && (
-                                        <span className="text-gray-400 text-xs italic">No projects assigned</span>
-                                    )}
-                                </div>
-                                </div>
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary btn-sm shrink-0 min-h-[44px] sm:min-h-[38px]"
+                                            onClick={() => {
+                                                const val = newProjectName.trim();
+                                                if (val) handleProjectAdd(selectedUser.id, val);
+                                            }}
+                                        >
+                                            Add
+                                        </button>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pt-1">
+                                        {selectedUser.projects?.map((proj, idx) => (
+                                            <span key={idx} className="bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 break-all">
+                                                <span>{proj}</span>
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Remove project ${proj}`}
+                                                    className="inline-flex items-center justify-center w-6 h-6 -mr-1 rounded-full hover:bg-red-100 dark:hover:bg-red-900/30 hover:text-red-600 cursor-pointer"
+                                                    onClick={() => handleProjectRemove(selectedUser.id, proj)}
+                                                >
+                                                    <Icon className="fas fa-times text-[11px]" />
+                                                </button>
+                                            </span>
+                                        ))}
+                                        {(!selectedUser.projects || selectedUser.projects.length === 0) && (
+                                            <span className="text-gray-400 text-xs italic">No projects assigned</span>
+                                        )}
+                                    </div>
+                                </section>
                             </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </div>
 
             {/* Pending Invitations Section */}
             {(loadingInvitations || pendingInvitations.length > 0) && (
-                <div className="card overflow-hidden">
+                <section ref={invitationsRef} aria-label="Pending Invitations" className="card overflow-hidden">
                     <div className="px-4 py-3 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex items-center justify-between">
-                        <h4 className="font-semibold text-sm text-gray-700 dark:text-gray-200 flex items-center gap-2">
+                        <h2 className="font-semibold text-sm text-gray-700 dark:text-gray-200 flex items-center gap-2">
                             <Icon className="fas fa-paper-plane text-blue-600 dark:text-blue-400" />
                             Pending Invitations ({pendingInvitations.length})
-                        </h4>
+                        </h2>
                     </div>
                     {loadingInvitations ? (
                         <div className="p-4 text-sm text-gray-500 dark:text-gray-400">Loading invitations...</div>
@@ -837,41 +1203,46 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                 const displayName = [inv.first_name, inv.last_name].filter(Boolean).join(' ');
                                 return (
                                     <div key={inv.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
-                                        <div className="space-y-1 min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="font-semibold text-gray-800 dark:text-gray-200 break-all">{inv.email}</span>
-                                                {isExpired ? (
-                                                    <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">
-                                                        Expired
-                                                    </span>
-                                                ) : (
-                                                    <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
-                                                        Pending
-                                                    </span>
+                                        <div className="flex items-start gap-3 min-w-0">
+                                            <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                                <Icon className="fas fa-envelope text-sm" />
+                                            </div>
+                                            <div className="space-y-1 min-w-0">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="font-semibold text-gray-800 dark:text-gray-200 break-all">{inv.email}</span>
+                                                    {isExpired ? (
+                                                        <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">
+                                                            Expired
+                                                        </span>
+                                                    ) : (
+                                                        <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+                                                            Pending
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-3 gap-y-1">
+                                                    {displayName && <span>Name: {displayName}</span>}
+                                                    {inv.job_title && <span>Title: {inv.job_title}</span>}
+                                                    {inv.last_sent_at && <span>Sent: {new Date(inv.last_sent_at).toLocaleDateString()}</span>}
+                                                    {inv.expires_at && <span>Expires: {new Date(inv.expires_at).toLocaleDateString()}</span>}
+                                                </div>
+                                                {Array.isArray(inv.projects) && inv.projects.length > 0 && (
+                                                    <div className="flex flex-wrap gap-1.5 pt-1">
+                                                        {inv.projects.map((proj, idx) => (
+                                                            <span key={idx} className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded text-xs">
+                                                                {proj}
+                                                            </span>
+                                                        ))}
+                                                    </div>
                                                 )}
                                             </div>
-                                            <div className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-3 gap-y-1">
-                                                {displayName && <span>Name: {displayName}</span>}
-                                                {inv.job_title && <span>Title: {inv.job_title}</span>}
-                                                {inv.last_sent_at && <span>Sent: {new Date(inv.last_sent_at).toLocaleDateString()}</span>}
-                                                {inv.expires_at && <span>Expires: {new Date(inv.expires_at).toLocaleDateString()}</span>}
-                                            </div>
-                                            {Array.isArray(inv.projects) && inv.projects.length > 0 && (
-                                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                                    {inv.projects.map((proj, idx) => (
-                                                        <span key={idx} className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded text-xs">
-                                                            {proj}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
                                             <button
                                                 type="button"
                                                 disabled={isBusy}
                                                 onClick={() => handleResendInvitation(inv.id, inv.email)}
-                                                className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[34px]"
+                                                className="btn btn-secondary btn-sm flex-1 sm:flex-none min-h-[44px] sm:min-h-[34px]"
                                             >
                                                 {isBusy ? 'Working...' : 'Resend'}
                                             </button>
@@ -879,7 +1250,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                 type="button"
                                                 disabled={isBusy}
                                                 onClick={() => handleRevokeInvitation(inv.id, inv.email)}
-                                                className="btn btn-ghost btn-sm min-h-[44px] sm:min-h-[34px] text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+                                                className="btn btn-outline-danger btn-sm flex-1 sm:flex-none min-h-[44px] sm:min-h-[34px]"
                                             >
                                                 Revoke
                                             </button>
@@ -889,7 +1260,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                             })}
                         </div>
                     )}
-                </div>
+                </section>
             )}
 
             <InviteUserModal
