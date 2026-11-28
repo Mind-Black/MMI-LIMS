@@ -14,6 +14,38 @@ const toolImages = import.meta.glob('../assets/tool_thumbnails/*.{jpg,webp,avif}
 const getToolImage = (id, width = 256, extension = 'jpg') =>
     toolImages[`../assets/tool_thumbnails/${id}-${width}.${extension}`] || null;
 
+const toolCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const statusRank = { up: 1, service: 2, down: 3 };
+
+const statusTheme = {
+    up: {
+        dot: 'bg-emerald-500',
+        pill: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200',
+        border: 'border-l-emerald-500'
+    },
+    service: {
+        dot: 'bg-amber-500',
+        pill: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200',
+        border: 'border-l-amber-500'
+    },
+    down: {
+        dot: 'bg-red-500',
+        pill: 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/70 text-red-800 dark:text-red-200',
+        border: 'border-l-red-500'
+    }
+};
+
+const SortIcon = ({ active, direction }) => {
+    if (!active) {
+        return <Icon className="fas fa-sort text-[11px] text-gray-400 opacity-60 group-hover:opacity-100 shrink-0" />;
+    }
+    return (
+        <Icon
+            className={`fas ${direction === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} text-[11px] text-blue-600 dark:text-blue-400 shrink-0`}
+        />
+    );
+};
+
 const ToolResponsibleBadge = ({ responsible }) => {
     if (!responsible) {
         return (
@@ -28,7 +60,7 @@ const ToolResponsibleBadge = ({ responsible }) => {
     return (
         <div className="text-xs text-gray-700 dark:text-gray-300">
             <div className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1">
-                <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[11px]" />
+                <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[11px] shrink-0" />
                 <span>{name}</span>
             </div>
             {responsible.job_title && (
@@ -39,7 +71,7 @@ const ToolResponsibleBadge = ({ responsible }) => {
             {responsible.email && (
                 <a
                     href={`mailto:${responsible.email}`}
-                    className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] inline-flex items-center min-h-[32px] gap-1 mt-0.5 max-w-full"
+                    className="text-blue-600 dark:text-blue-400 hover:underline text-[11px] inline-flex items-center min-h-[28px] gap-1 mt-0.5 max-w-full"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <Icon className="fas fa-envelope text-[10px] shrink-0" />
@@ -48,7 +80,7 @@ const ToolResponsibleBadge = ({ responsible }) => {
             )}
             {responsible.phone && (
                 <div className="text-gray-500 dark:text-gray-400 text-[11px] flex items-center gap-1 mt-0.5">
-                    <Icon className="fas fa-phone text-[10px]" />
+                    <Icon className="fas fa-phone text-[10px] shrink-0" />
                     <span>{responsible.phone}</span>
                 </div>
             )}
@@ -59,8 +91,8 @@ const ToolResponsibleBadge = ({ responsible }) => {
 const AccessLevelBadge = ({ level, licenseReq }) => {
     if (!licenseReq) {
         return (
-            <span className="text-green-700 dark:text-green-400 text-xs font-bold bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded inline-flex items-center gap-1">
-                <Icon className="fas fa-door-open" /> Open Access
+            <span className="text-emerald-700 dark:text-emerald-300 text-xs font-bold bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap">
+                <Icon className="fas fa-door-open text-[11px]" /> Open Access
             </span>
         );
     }
@@ -68,26 +100,26 @@ const AccessLevelBadge = ({ level, licenseReq }) => {
     switch (level) {
         case TOOL_ACCESS_LEVELS.LEVEL_3:
             return (
-                <span className="text-green-700 dark:text-green-400 font-bold flex items-center gap-1 text-xs bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded">
-                    <Icon className="fas fa-award" /> Level III: Licensed
+                <span className="text-emerald-700 dark:text-emerald-300 font-bold inline-flex items-center gap-1 text-xs bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full whitespace-nowrap">
+                    <Icon className="fas fa-award text-[11px]" /> Level III: Licensed
                 </span>
             );
         case TOOL_ACCESS_LEVELS.LEVEL_2:
             return (
-                <span className="text-blue-700 dark:text-blue-400 font-bold flex items-center gap-1 text-xs bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded">
-                    <Icon className="fas fa-user-check" /> Level II: Supervised
+                <span className="text-blue-700 dark:text-blue-300 font-bold inline-flex items-center gap-1 text-xs bg-blue-50 dark:bg-blue-900/25 border border-blue-200/70 dark:border-blue-800/60 px-2 py-0.5 rounded-full whitespace-nowrap">
+                    <Icon className="fas fa-user-check text-[11px]" /> Level II: Supervised
                 </span>
             );
         case TOOL_ACCESS_LEVELS.LEVEL_1:
             return (
-                <span className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/20 px-2 py-1 rounded">
-                    <Icon className="fas fa-user-graduate" /> Level I: In Training
+                <span className="text-amber-700 dark:text-amber-300 font-bold inline-flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/25 border border-amber-200/70 dark:border-amber-800/60 px-2 py-0.5 rounded-full whitespace-nowrap">
+                    <Icon className="fas fa-user-graduate text-[11px]" /> Level I: In Training
                 </span>
             );
         default:
             return (
-                <span className="text-gray-400 dark:text-gray-500 flex items-center gap-1 text-xs bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
-                    <Icon className="fas fa-times-circle" /> No License
+                <span className="text-gray-500 dark:text-gray-400 inline-flex items-center gap-1 text-xs bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-2 py-0.5 rounded-full whitespace-nowrap">
+                    <Icon className="fas fa-times-circle text-[11px]" /> No License
                 </span>
             );
     }
@@ -116,8 +148,8 @@ const ToolImage = ({ tool, className = "w-full h-44", rounded = "rounded-lg" }) 
     return (
         <div className={`${className} bg-gray-100 dark:bg-gray-800 ${rounded} flex items-center justify-center text-gray-400 dark:text-gray-600 shrink-0 border dark:border-gray-700`}>
             <div className="text-center p-2">
-                <Icon className="fas fa-camera text-3xl mb-1 opacity-40" />
-                <div className="text-[11px] font-medium">No Image</div>
+                <Icon className="fas fa-camera text-2xl mb-1 opacity-40" />
+                <div className="text-[10px] font-medium">No Image</div>
             </div>
         </div>
     );
@@ -140,18 +172,19 @@ const ToolPendingActionsSection = ({
                 <span>Pending Approvals ({toolPendingReqs.length + toolPendingBookings.length})</span>
             </div>
 
-            {/* Pending Training Requests */}
             {toolPendingReqs.length > 0 && (
                 <div className="space-y-2">
-                    <h5 className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                    <h4 className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 uppercase">
                         Training Requests ({toolPendingReqs.length})
-                    </h5>
+                    </h4>
                     <div className="space-y-2">
                         {toolPendingReqs.map(req => (
                             <div key={req.id} className="p-2.5 bg-white dark:bg-gray-800 rounded border dark:border-gray-700 text-xs flex flex-col sm:flex-row justify-between sm:items-center gap-2">
-                                <div>
-                                    <div className="font-semibold text-gray-800 dark:text-gray-100">{req.user_name} ({req.user_email || 'No email'})</div>
-                                    <div className="text-gray-600 dark:text-gray-400 mt-0.5">
+                                <div className="min-w-0">
+                                    <div className="font-semibold text-gray-800 dark:text-gray-100 break-words">
+                                        {req.user_name} ({req.user_email || 'No email'})
+                                    </div>
+                                    <div className="text-gray-600 dark:text-gray-400 mt-0.5 break-words">
                                         Preferred Date: <strong>{req.preferred_date}</strong> &bull; Note: &ldquo;{req.description}&rdquo;
                                     </div>
                                 </div>
@@ -167,7 +200,7 @@ const ToolPendingActionsSection = ({
                                     <button
                                         type="button"
                                         onClick={() => onRejectRequest?.(req)}
-                                        className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[32px] py-2 sm:py-1 text-xs text-red-600 hover:text-red-700"
+                                        className="btn btn-outline-danger btn-sm min-h-[44px] sm:min-h-[32px] py-2 sm:py-1 text-xs"
                                     >
                                         Reject
                                     </button>
@@ -178,17 +211,18 @@ const ToolPendingActionsSection = ({
                 </div>
             )}
 
-            {/* Pending Level II Bookings */}
             {toolPendingBookings.length > 0 && (
                 <div className="space-y-2">
-                    <h5 className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 uppercase">
+                    <h4 className="text-[11px] font-semibold text-gray-700 dark:text-gray-300 uppercase">
                         Level II Reservations Awaiting Confirmation ({toolPendingBookings.length})
-                    </h5>
+                    </h4>
                     <div className="space-y-2">
                         {toolPendingBookings.map(b => (
                             <div key={b.id} className="p-2.5 bg-white dark:bg-gray-800 rounded border dark:border-gray-700 text-xs flex flex-col sm:flex-row justify-between sm:items-center gap-2">
-                                <div>
-                                    <div className="font-semibold text-gray-800 dark:text-gray-100">{b.user_name} &bull; Project: {b.project}</div>
+                                <div className="min-w-0">
+                                    <div className="font-semibold text-gray-800 dark:text-gray-100 break-words">
+                                        {b.user_name} &bull; Project: {b.project}
+                                    </div>
                                     <div className="text-gray-600 dark:text-gray-400 mt-0.5">
                                         Date: <strong>{b.date}</strong> &bull; Time: <strong>{b.time?.slice(0, 5)} - {b.end_time?.slice(0, 5)}</strong> (Tentatively Held)
                                     </div>
@@ -197,7 +231,7 @@ const ToolPendingActionsSection = ({
                                     <button
                                         type="button"
                                         onClick={() => onConfirmBooking?.(b)}
-                                        className="btn btn-primary btn-sm min-h-[44px] sm:min-h-[32px] py-2 sm:py-1 text-xs"
+                                        className="btn btn-sm min-h-[44px] sm:min-h-[32px] py-2 sm:py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                                         title="Confirm reservation to publish on active calendar"
                                     >
                                         Confirm
@@ -205,7 +239,7 @@ const ToolPendingActionsSection = ({
                                     <button
                                         type="button"
                                         onClick={() => onRejectBooking?.(b)}
-                                        className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[32px] py-2 sm:py-1 text-xs text-red-600 hover:text-red-700"
+                                        className="btn btn-outline-danger btn-sm min-h-[44px] sm:min-h-[32px] py-2 sm:py-1 text-xs"
                                     >
                                         Reject
                                     </button>
@@ -238,22 +272,26 @@ const ToolGridCard = ({
     onConfirmBooking,
     onRejectBooking
 }) => {
+    const theme = statusTheme[tool.status] || statusTheme.up;
+
     return (
-        <div className={`card overflow-hidden flex flex-col transition-all hover:shadow-md ${expanded ? 'ring-2 ring-blue-500/30' : ''}`}>
+        <div className={`card overflow-hidden flex flex-col transition-all hover:shadow-md ${expanded ? 'ring-2 ring-blue-500/35' : ''}`}>
             {/* Card Media Header */}
             <div className="relative">
-                <ToolImage tool={tool} className="w-full h-44" rounded="rounded-t-lg" />
+                <ToolImage tool={tool} className="w-full h-44" rounded="rounded-none" />
                 <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
                     <span className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-xs text-blue-700 dark:text-blue-300 font-semibold px-2 py-0.5 rounded text-xs shadow-xs">
                         {tool.category}
                     </span>
                     <RateCategoryBadge rate={tool.rate_category} />
-                    <span className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-xs text-gray-600 dark:text-gray-300 font-mono text-xs px-1.5 py-0.5 rounded shadow-xs">
+                    <span className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-xs text-gray-600 dark:text-gray-300 font-mono text-xs px-1.5 py-0.5 rounded shadow-xs tabular-nums">
                         #{tool.id}
                     </span>
                 </div>
                 <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                    <StatusBadge status={tool.status} />
+                    <div className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-xs px-2 py-0.5 rounded-full shadow-xs border border-gray-200/70 dark:border-gray-700">
+                        <StatusBadge status={tool.status} />
+                    </div>
                     {pendingCount > 0 && (
                         <span className="bg-amber-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm" title={`${pendingCount} pending items`}>
                             <Icon className="fas fa-bell text-[10px]" /> {pendingCount}
@@ -265,33 +303,31 @@ const ToolGridCard = ({
             {/* Card Body */}
             <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
                 <div>
-                    <div className="flex justify-between items-start gap-2">
-                        <h4 className="font-bold text-gray-800 dark:text-gray-100 text-base leading-snug break-words">
-                            {tool.name}
-                        </h4>
-                    </div>
+                    <h3 className="font-bold text-gray-900 dark:text-gray-100 text-base leading-snug break-words">
+                        {tool.name}
+                    </h3>
 
-                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1">
-                        <Icon className="fas fa-map-marker-alt text-[10px] text-gray-400" />
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1.5">
+                        <Icon className="fas fa-map-marker-alt text-[10px] text-gray-400 shrink-0" />
                         <span>{tool.location || 'Main Cleanroom'}</span>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between">
+                    <div className="mt-3 flex items-center justify-between gap-2">
                         <span className="text-xs text-gray-500 dark:text-gray-400">Access:</span>
                         <AccessLevelBadge level={level} licenseReq={tool.license_req} />
                     </div>
 
                     {/* Tool Responsible snippet */}
-                    <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-800">
+                    <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-gray-700/70">
                         <ToolResponsibleBadge responsible={tool.primary_responsible} />
                     </div>
 
                     {/* Expanded details */}
                     {expanded && (
-                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300 space-y-2">
+                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700/70 text-xs text-gray-700 dark:text-gray-300 space-y-2">
                             <p className="leading-relaxed">{tool.description || 'No description provided.'}</p>
                             {tool.secondary_responsible && (
-                                <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
+                                <div className="pt-2 border-t border-gray-100 dark:border-gray-700/70">
                                     <span className="text-[10px] font-bold uppercase text-gray-400 block mb-1">Secondary Responsible</span>
                                     <ToolResponsibleBadge responsible={tool.secondary_responsible} />
                                 </div>
@@ -315,27 +351,31 @@ const ToolGridCard = ({
                 </div>
 
                 {/* Card Actions */}
-                <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-gray-100 dark:border-gray-700/70 flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5">
                         <button
                             type="button"
-                            className="btn btn-secondary btn-sm py-1 px-2.5 text-xs"
+                            className="btn btn-secondary btn-sm py-1 px-2.5 text-xs inline-flex items-center gap-1"
                             onClick={() => onToggleExpand(tool.id)}
                             aria-expanded={expanded}
                         >
-                            {expanded ? 'Less' : 'Details'}
+                            <span>{expanded ? 'Less' : 'Details'}</span>
+                            <Icon className={`fas ${expanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[10px]`} />
                         </button>
                         {isAdmin && (
-                            <select
-                                aria-label={`Status for ${tool.name}`}
-                                value={tool.status}
-                                onChange={(e) => onStatusChange(tool.id, e.target.value)}
-                                className="select-input text-xs py-1 px-1.5"
-                            >
-                                <option value="up">Up</option>
-                                <option value="down">Down</option>
-                                <option value="service">Service</option>
-                            </select>
+                            <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${theme.pill}`}>
+                                <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${theme.dot}`} />
+                                <select
+                                    aria-label={`Status for ${tool.name}`}
+                                    value={tool.status}
+                                    onChange={(e) => onStatusChange(tool.id, e.target.value)}
+                                    className="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer dark:text-gray-100 [&>option]:bg-white [&>option]:text-gray-900 dark:[&>option]:bg-gray-800 dark:[&>option]:text-gray-100"
+                                >
+                                    <option value="up">Up</option>
+                                    <option value="down">Down</option>
+                                    <option value="service">Service</option>
+                                </select>
+                            </div>
                         )}
                     </div>
 
@@ -353,7 +393,7 @@ const ToolGridCard = ({
                             <button
                                 type="button"
                                 onClick={() => onApply(tool)}
-                                className="btn btn-secondary btn-sm py-1 px-2.5 text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1"
+                                className="btn btn-outline-primary btn-sm py-1 px-2.5 text-xs flex items-center gap-1"
                                 title="Apply for equipment training license"
                             >
                                 <Icon className="fas fa-graduation-cap" />
@@ -377,9 +417,11 @@ const ToolGridCard = ({
     );
 };
 
-const ToolTable = ({
+const ToolSection = ({
     toolsList,
     title,
+    accentClass = 'text-blue-600 dark:text-blue-400',
+    accentIcon = 'fa-microscope',
     profile,
     viewMode = 'table',
     onStatusChange,
@@ -393,19 +435,56 @@ const ToolTable = ({
     onRejectRequest,
     onConfirmBooking,
     onRejectBooking,
-    onOpenPricingModal
+    onOpenPricingModal,
+    hasActiveFilters = false,
+    onClearFilters
 }) => {
     const isAdmin = profile?.access_level === 'admin';
+    const [sortKey, setSortKey] = useState('id');
+    const [sortDir, setSortDir] = useState('asc');
+    const [sortAnnouncement, setSortAnnouncement] = useState('');
+
+    const sortedTools = useMemo(() => {
+        const factor = sortDir === 'asc' ? 1 : -1;
+        return [...toolsList].sort((a, b) => {
+            let cmp = 0;
+            if (sortKey === 'id') {
+                cmp = (Number(a.id) || 0) - (Number(b.id) || 0);
+            } else if (sortKey === 'name') {
+                cmp = toolCollator.compare(a.name || '', b.name || '');
+            } else if (sortKey === 'category') {
+                cmp = toolCollator.compare(a.category || '', b.category || '') || toolCollator.compare(a.rate_category || 'A', b.rate_category || 'A');
+            } else if (sortKey === 'status') {
+                cmp = (statusRank[a.status] || 99) - (statusRank[b.status] || 99);
+            }
+            if (cmp !== 0) return factor * cmp;
+            return (Number(a.id) || 0) - (Number(b.id) || 0);
+        });
+    }, [toolsList, sortKey, sortDir]);
+
+    const handleSortColumn = (key, label) => {
+        const nextDir = sortKey === key ? (sortDir === 'asc' ? 'desc' : 'asc') : 'asc';
+        setSortKey(key);
+        setSortDir(nextDir);
+        setSortAnnouncement(`Sorted ${title} by ${label}, ${nextDir === 'asc' ? 'ascending' : 'descending'}, ${toolsList.length} items`);
+    };
 
     return (
-        <div className="card mb-8 overflow-hidden">
-            <div className="card-header font-bold text-gray-700 dark:text-gray-200 flex justify-between items-center">
-                <span>{title} ({toolsList.length})</span>
+        <section className="card overflow-hidden relative">
+            <span role="status" className="sr-only">{sortAnnouncement}</span>
+            <div className="px-4 py-3 border-b dark:border-gray-700 bg-gray-50/90 dark:bg-gray-900 flex items-center justify-between gap-2">
+                <h2 className="font-bold text-sm sm:text-base text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                    <Icon className={`fas ${accentIcon} ${accentClass} text-sm shrink-0`} />
+                    <span>{title}</span>
+                </h2>
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white dark:bg-gray-800 border dark:border-gray-700 text-gray-600 dark:text-gray-300 tabular-nums">
+                    {toolsList.length}
+                </span>
             </div>
 
-            {/* Mobile Card View (always card layout on small screens) */}
+            {/* Mobile Card View (< lg) */}
             <div className="lg:hidden divide-y dark:divide-gray-700">
-                {toolsList.map(tool => {
+                {sortedTools.map(tool => {
                     const level = getToolAccessLevel(profile, tool.id);
                     const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
                     const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
@@ -413,43 +492,50 @@ const ToolTable = ({
                     const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
                     const canBook = isAdmin || !tool.license_req || level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
                     const isExpanded = expandedToolId === tool.id;
+                    const theme = statusTheme[tool.status] || statusTheme.up;
 
                     return (
-                        <article key={tool.id} className="p-4 min-w-0 space-y-3">
+                        <article key={tool.id} className={`p-4 min-w-0 space-y-3 border-l-4 ${theme.border}`}>
                             <div className="flex justify-between gap-3 items-start">
                                 <div className="flex items-start gap-3 min-w-0 flex-1">
                                     <ToolImage tool={tool} className="w-14 h-14 shrink-0" rounded="rounded-lg" />
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2 flex-wrap">
-                                            <h4 className="font-bold text-gray-800 dark:text-gray-100 break-words">{tool.name}</h4>
+                                            <h3 className="font-bold text-gray-900 dark:text-gray-100 break-words">{tool.name}</h3>
                                             {pendingCount > 0 && (
                                                 <span className="bg-amber-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm" title={`${pendingCount} pending items`}>
                                                     <Icon className="fas fa-bell text-[10px]" /> {pendingCount}
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1.5 flex-wrap mt-0.5">
-                                            <span>{tool.category}</span>
+                                        <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 flex-wrap mt-1">
+                                            <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded font-semibold">
+                                                {tool.category}
+                                            </span>
                                             <RateCategoryBadge rate={tool.rate_category} size="xs" />
-                                            <span>· ID {tool.id} {tool.location ? `· ${tool.location}` : ''}</span>
+                                            <span className="font-mono">#{tool.id}</span>
+                                            {tool.location && (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Icon className="fas fa-map-marker-alt text-[10px]" />
+                                                    {tool.location}
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
                                 <StatusBadge status={tool.status} />
                             </div>
 
-                            <div className="flex items-center justify-between text-sm">
-                                <span className="text-gray-600 dark:text-gray-300 font-medium">Access:</span>
+                            <div className="flex items-center justify-between gap-2 text-sm">
+                                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Access:</span>
                                 <AccessLevelBadge level={level} licenseReq={tool.license_req} />
                             </div>
 
-                            {/* Tool Responsible Mobile Info */}
-                            <div className="bg-gray-50 dark:bg-gray-900/40 p-2.5 rounded-lg border dark:border-gray-700">
+                            <div className="bg-gray-50/80 dark:bg-gray-900/40 p-2.5 rounded-lg border dark:border-gray-700/70">
                                 <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Tool Responsible</span>
                                 <ToolResponsibleBadge responsible={tool.primary_responsible} />
                             </div>
 
-                            {/* Pending Actions Section on Mobile (Fixing previous mobile bug where responsibles couldn't approve/reject) */}
                             {isResponsible && (isExpanded || pendingCount > 0) && (
                                 <ToolPendingActionsSection
                                     toolPendingReqs={toolPendingReqs}
@@ -462,13 +548,13 @@ const ToolTable = ({
                             )}
 
                             {isExpanded && (
-                                <div className="space-y-3 pt-2">
+                                <div className="space-y-3 pt-1">
                                     <ToolImage tool={tool} className="w-full h-44" rounded="rounded-lg" />
-                                    <p className="text-sm text-gray-700 dark:text-gray-300 break-words">
+                                    <p className="text-sm text-gray-700 dark:text-gray-300 break-words leading-relaxed">
                                         {tool.description || 'No description provided.'}
                                     </p>
                                     {tool.secondary_responsible && (
-                                        <div className="bg-gray-50 dark:bg-gray-900/40 p-2.5 rounded-lg border dark:border-gray-700">
+                                        <div className="bg-gray-50/80 dark:bg-gray-900/40 p-2.5 rounded-lg border dark:border-gray-700/70">
                                             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Secondary Responsible</span>
                                             <ToolResponsibleBadge responsible={tool.secondary_responsible} />
                                         </div>
@@ -477,9 +563,12 @@ const ToolTable = ({
                             )}
 
                             {isAdmin && (
-                                <label className="flex flex-col gap-1 text-sm text-gray-700 dark:text-gray-300">
-                                    <span>Equipment status</span>
+                                <div>
+                                    <label htmlFor={`tool-mobile-status-${tool.id}`} className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                                        Equipment status
+                                    </label>
                                     <select
+                                        id={`tool-mobile-status-${tool.id}`}
                                         aria-label={`Status for ${tool.name}`}
                                         value={tool.status}
                                         onChange={e => onStatusChange(tool.id, e.target.value)}
@@ -489,23 +578,24 @@ const ToolTable = ({
                                         <option value="down">Unavailable</option>
                                         <option value="service">Under maintenance</option>
                                     </select>
-                                </label>
+                                </div>
                             )}
 
                             <div className="flex flex-wrap gap-2 pt-1">
                                 <button
                                     type="button"
-                                    className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[38px] px-3"
+                                    className="btn btn-secondary btn-sm min-h-[44px] px-3 inline-flex items-center gap-1.5"
                                     onClick={() => onToggleExpand(tool.id)}
                                     aria-expanded={isExpanded}
                                 >
-                                    {isExpanded ? 'Hide details' : 'Details'}
+                                    <span>{isExpanded ? 'Hide details' : 'Details'}</span>
+                                    <Icon className={`fas ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[10px]`} />
                                 </button>
 
                                 {canBook && (
                                     <button
                                         type="button"
-                                        className="btn btn-primary btn-sm min-h-[44px] sm:min-h-[38px] px-4 font-semibold flex-1 sm:flex-none justify-center"
+                                        className="btn btn-primary btn-sm min-h-[44px] px-4 font-semibold flex-1 sm:flex-none justify-center"
                                         onClick={() => onBook(tool)}
                                     >
                                         View availability / Book
@@ -515,7 +605,7 @@ const ToolTable = ({
                                 {!canBook && tool.license_req && level === TOOL_ACCESS_LEVELS.NONE && onApply && (
                                     <button
                                         type="button"
-                                        className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[38px] text-blue-600 dark:text-blue-400 flex items-center gap-1.5 flex-1 sm:flex-none justify-center"
+                                        className="btn btn-outline-primary btn-sm min-h-[44px] flex items-center gap-1.5 flex-1 sm:flex-none justify-center"
                                         onClick={() => onApply(tool)}
                                     >
                                         <Icon className="fas fa-graduation-cap" />
@@ -527,7 +617,7 @@ const ToolTable = ({
                                     <button
                                         type="button"
                                         disabled
-                                        className="btn btn-secondary btn-sm min-h-[44px] sm:min-h-[38px] opacity-60 cursor-not-allowed text-amber-700 dark:text-amber-300 flex-1 sm:flex-none justify-center"
+                                        className="btn btn-secondary btn-sm min-h-[44px] opacity-60 cursor-not-allowed text-amber-700 dark:text-amber-300 flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5"
                                         title="Level I users are undergoing training and cannot book"
                                     >
                                         <Icon className="fas fa-user-graduate" /> In Training
@@ -539,10 +629,10 @@ const ToolTable = ({
                 })}
             </div>
 
-            {/* Desktop Grid View (Visible when viewMode === 'grid') */}
+            {/* Desktop Grid View (lg+) */}
             {viewMode === 'grid' && (
                 <div className="hidden lg:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-4">
-                    {toolsList.map(tool => {
+                    {sortedTools.map(tool => {
                         const level = getToolAccessLevel(profile, tool.id);
                         const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
                         const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
@@ -576,219 +666,306 @@ const ToolTable = ({
                 </div>
             )}
 
-            {/* Desktop Table View (Visible when viewMode === 'table') */}
+            {/* Desktop Sortable Table View (lg+) */}
             {viewMode === 'table' && (
                 <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
-                <table className="w-full text-left border-collapse">
-                    <thead className="bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 transition-colors">
-                        <tr>
-                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300">ID</th>
-                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300">Equipment</th>
-                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300">Category & Rate</th>
-                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300">Tool Responsible</th>
-                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300">Status</th>
-                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300">Access Level</th>
-                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-right">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {toolsList.map(tool => {
-                            const level = getToolAccessLevel(profile, tool.id);
-                            const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
-                            const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
-                            const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
-                            const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
-                            const canBook = isAdmin || !tool.license_req || level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
+                    <table className="w-full text-left border-separate border-spacing-0 text-sm">
+                        <caption className="sr-only">{title}</caption>
+                        <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 z-10 transition-colors">
+                            <tr>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'id' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('id', 'ID')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>ID</span>
+                                        <SortIcon active={sortKey === 'id'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('name', 'Equipment')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>Equipment</span>
+                                        <SortIcon active={sortKey === 'name'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'category' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('category', 'Category & Rate')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>Category &amp; Rate</span>
+                                        <SortIcon active={sortKey === 'category'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                    Tool Responsible
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('status', 'Status')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>Status</span>
+                                        <SortIcon active={sortKey === 'status'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                    Access Level
+                                </th>
+                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
+                                    Action
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {sortedTools.map(tool => {
+                                const level = getToolAccessLevel(profile, tool.id);
+                                const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
+                                const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
+                                const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
+                                const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
+                                const canBook = isAdmin || !tool.license_req || level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
+                                const isExpanded = expandedToolId === tool.id;
+                                const theme = statusTheme[tool.status] || statusTheme.up;
 
-                            return (
-                                <React.Fragment key={tool.id}>
-                                    <tr className={`tool-row border-b dark:border-gray-700 last:border-0 transition-colors hover:bg-blue-50/50 dark:hover:bg-blue-900/10 ${expandedToolId === tool.id ? 'bg-blue-50/30 dark:bg-blue-900/5' : ''}`}>
-                                        <td className="p-3 text-gray-500 dark:text-gray-400 font-mono text-sm">{tool.id}</td>
-                                        <td className="p-3">
-                                            <div className="flex items-center gap-2">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onToggleExpand(tool.id)}
-                                                    aria-expanded={expandedToolId === tool.id}
-                                                    className="relative font-bold text-left text-gray-800 dark:text-gray-200 hover:underline cursor-pointer"
-                                                >
-                                                    {tool.name} <span className="sr-only">details</span>
-                                                </button>
-                                                {pendingCount > 0 && (
-                                                    <button
-                                                        type="button"
-                                                        className="bg-amber-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm cursor-pointer"
-                                                        onClick={() => onToggleExpand(tool.id)}
-                                                        title={`${pendingCount} pending items for ${tool.name}`}
-                                                    >
-                                                        <Icon className="fas fa-bell text-[10px]" /> {pendingCount}
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="p-3">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-1 rounded text-xs font-semibold">
-                                                    {tool.category}
-                                                </span>
-                                                <RateCategoryBadge rate={tool.rate_category} />
-                                            </div>
-                                        </td>
-                                        <td className="p-3">
-                                            <ToolResponsibleBadge responsible={tool.primary_responsible} />
-                                        </td>
-                                        <td className="p-3">
-                                            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                                <StatusBadge status={tool.status} />
-                                                {isAdmin && (
-                                                    <select
-                                                        aria-label={`Status for ${tool.name}`}
-                                                        value={tool.status}
-                                                        onChange={(e) => onStatusChange(tool.id, e.target.value)}
-                                                        className="select-input text-xs p-1"
-                                                    >
-                                                        <option value="up">Up</option>
-                                                        <option value="down">Down</option>
-                                                        <option value="service">Service</option>
-                                                    </select>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="p-3">
-                                            <AccessLevelBadge level={level} licenseReq={tool.license_req} />
-                                        </td>
-                                        <td className="p-3 text-right">
-                                            <div className="flex justify-end gap-1.5">
-                                                {canBook && (
-                                                    <button
-                                                        onClick={() => onBook(tool)}
-                                                        className="btn btn-primary btn-sm"
-                                                    >
-                                                        Book
-                                                    </button>
-                                                )}
-                                                {!canBook && tool.license_req && level === TOOL_ACCESS_LEVELS.NONE && onApply && (
-                                                    <button
-                                                        onClick={() => onApply(tool)}
-                                                        className="btn btn-secondary btn-sm text-blue-600 dark:text-blue-400 flex items-center gap-1"
-                                                        title="Apply for equipment training license"
-                                                    >
-                                                        <Icon className="fas fa-graduation-cap" />
-                                                        Apply
-                                                    </button>
-                                                )}
-                                                {!canBook && tool.license_req && level === TOOL_ACCESS_LEVELS.LEVEL_1 && (
-                                                    <button
-                                                        disabled
-                                                        className="btn btn-secondary btn-sm opacity-60 cursor-not-allowed text-amber-700 dark:text-amber-300"
-                                                        title="Level I users are undergoing training and cannot book"
-                                                    >
-                                                        In Training
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-
-                                    {/* Expanded Details Drawer */}
-                                    {expandedToolId === tool.id && (
-                                        <tr className="bg-gray-50 dark:bg-gray-900/50 border-b dark:border-gray-700">
-                                            <td colSpan="7" className="p-6">
-                                                <div className="flex flex-col md:flex-row gap-6 animate-fadeIn">
-                                                    {/* Tool Image */}
-                                                    <ToolImage tool={tool} className="w-full md:w-64 h-48" rounded="rounded-lg" />
-
-                                                    {/* Details & Responsible Information */}
-                                                    <div className="flex-1 space-y-4">
-                                                        <div>
-                                                            <h4 className="font-bold text-lg text-gray-800 dark:text-gray-200 mb-1">{tool.name}</h4>
-                                                            <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">
-                                                                {tool.description || 'No description provided.'}
-                                                            </p>
+                                return (
+                                    <React.Fragment key={tool.id}>
+                                        <tr className={`tool-row transition-colors hover:bg-blue-50/40 dark:hover:bg-blue-900/10 ${isExpanded ? 'bg-blue-50/40 dark:bg-blue-900/15' : ''}`}>
+                                            <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-gray-500 dark:text-gray-400 font-mono text-xs tabular-nums">
+                                                #{tool.id}
+                                            </td>
+                                            <td className="p-3 border-b border-gray-100 dark:border-gray-700/70">
+                                                <div className="flex items-center gap-3">
+                                                    <ToolImage tool={tool} className="w-10 h-10 shrink-0" rounded="rounded-lg" />
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => onToggleExpand(tool.id)}
+                                                                aria-expanded={isExpanded}
+                                                                className="relative font-bold text-left text-gray-800 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer inline-flex items-center gap-1.5"
+                                                            >
+                                                                <span>{tool.name}</span>
+                                                                <span className="sr-only">details</span>
+                                                                <Icon className={`fas ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[10px] text-gray-400 shrink-0`} />
+                                                            </button>
+                                                            {pendingCount > 0 && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="bg-amber-500 text-white text-[11px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs cursor-pointer"
+                                                                    onClick={() => onToggleExpand(tool.id)}
+                                                                    title={`${pendingCount} pending items for ${tool.name}`}
+                                                                >
+                                                                    <Icon className="fas fa-bell text-[10px]" /> {pendingCount}
+                                                                </button>
+                                                            )}
                                                         </div>
-
-                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                                            <div>
-                                                                <div className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Category</div>
-                                                                <div className="text-sm text-gray-800 dark:text-gray-200 font-medium">{tool.category}</div>
+                                                        {tool.location && (
+                                                            <div className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1 mt-0.5">
+                                                                <Icon className="fas fa-map-marker-alt text-[9px] text-gray-400 shrink-0" />
+                                                                <span>{tool.location}</span>
                                                             </div>
-                                                            <div>
-                                                                <div className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1 flex items-center justify-between">
-                                                                    <span>Rate Category</span>
-                                                                    {onOpenPricingModal && (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={onOpenPricingModal}
-                                                                            className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-normal normal-case flex items-center gap-0.5"
-                                                                        >
-                                                                            <Icon className="fas fa-info-circle text-[9px]" /> rates
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                                <div className="text-sm text-gray-800 dark:text-gray-200 font-medium flex items-center gap-1.5">
-                                                                    <RateCategoryBadge rate={tool.rate_category} />
-                                                                </div>
-                                                            </div>
-                                                            <div>
-                                                                <div className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Location</div>
-                                                                <div className="text-sm text-gray-800 dark:text-gray-200 font-medium">{tool.location || 'Main Cleanroom'}</div>
-                                                            </div>
-                                                            <div>
-                                                                <div className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">System ID</div>
-                                                                <div className="text-sm font-mono text-gray-800 dark:text-gray-200">{tool.id}</div>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Tool Responsible Details Card */}
-                                                        <div className="border dark:border-gray-700 rounded-lg p-3 bg-white dark:bg-gray-800 shadow-xs">
-                                                            <div className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                                                                <Icon className="fas fa-id-badge text-blue-600 dark:text-blue-400" />
-                                                                Tool Responsible Contact Details
-                                                            </div>
-                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                                <div>
-                                                                    <span className="text-[11px] text-gray-400 font-medium uppercase block">Primary Contact</span>
-                                                                    <ToolResponsibleBadge responsible={tool.primary_responsible} />
-                                                                </div>
-                                                                {tool.secondary_responsible && (
-                                                                    <div>
-                                                                        <span className="text-[11px] text-gray-400 font-medium uppercase block">Secondary Contact</span>
-                                                                        <ToolResponsibleBadge responsible={tool.secondary_responsible} />
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Tool Responsible Pending Actions Section */}
-                                                        {isResponsible && (toolPendingReqs.length > 0 || toolPendingBookings.length > 0) && (
-                                                            <ToolPendingActionsSection
-                                                                toolPendingReqs={toolPendingReqs}
-                                                                toolPendingBookings={toolPendingBookings}
-                                                                onApproveRequest={onApproveRequest}
-                                                                onRejectRequest={onRejectRequest}
-                                                                onConfirmBooking={onConfirmBooking}
-                                                                onRejectBooking={onRejectBooking}
-                                                            />
                                                         )}
                                                     </div>
                                                 </div>
                                             </td>
+                                            <td className="p-3 border-b border-gray-100 dark:border-gray-700/70">
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-semibold">
+                                                        {tool.category}
+                                                    </span>
+                                                    <RateCategoryBadge rate={tool.rate_category} />
+                                                </div>
+                                            </td>
+                                            <td className="p-3 border-b border-gray-100 dark:border-gray-700/70">
+                                                <ToolResponsibleBadge responsible={tool.primary_responsible} />
+                                            </td>
+                                            <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                {isAdmin ? (
+                                                    <div
+                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${theme.pill}`}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${theme.dot}`} />
+                                                        <select
+                                                            aria-label={`Status for ${tool.name}`}
+                                                            value={tool.status}
+                                                            onChange={(e) => onStatusChange(tool.id, e.target.value)}
+                                                            className="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer pr-1 dark:text-gray-100 [&>option]:bg-white [&>option]:text-gray-900 dark:[&>option]:bg-gray-800 dark:[&>option]:text-gray-100"
+                                                        >
+                                                            <option value="up">Available</option>
+                                                            <option value="service">In Service</option>
+                                                            <option value="down">Unavailable</option>
+                                                        </select>
+                                                    </div>
+                                                ) : (
+                                                    <div className={`inline-flex items-center px-2.5 py-1 rounded-full border ${theme.pill}`}>
+                                                        <StatusBadge status={tool.status} />
+                                                    </div>
+                                                )}
+                                            </td>
+                                            <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                <AccessLevelBadge level={level} licenseReq={tool.license_req} />
+                                            </td>
+                                            <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
+                                                <div className="inline-flex justify-end gap-1.5">
+                                                    {canBook && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => onBook(tool)}
+                                                            className="btn btn-primary btn-sm"
+                                                        >
+                                                            Book
+                                                        </button>
+                                                    )}
+                                                    {!canBook && tool.license_req && level === TOOL_ACCESS_LEVELS.NONE && onApply && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => onApply(tool)}
+                                                            className="btn btn-outline-primary btn-sm flex items-center gap-1"
+                                                            title="Apply for equipment training license"
+                                                        >
+                                                            <Icon className="fas fa-graduation-cap" />
+                                                            Apply
+                                                        </button>
+                                                    )}
+                                                    {!canBook && tool.license_req && level === TOOL_ACCESS_LEVELS.LEVEL_1 && (
+                                                        <button
+                                                            type="button"
+                                                            disabled
+                                                            className="btn btn-secondary btn-sm opacity-60 cursor-not-allowed text-amber-700 dark:text-amber-300"
+                                                            title="Level I users are undergoing training and cannot book"
+                                                        >
+                                                            In Training
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
                                         </tr>
-                                    )}
-                                </React.Fragment>
-                            );
-                        })}
-                    </tbody>
-                </table>
+
+                                        {isExpanded && (
+                                            <tr className="bg-gray-50/80 dark:bg-gray-900/50">
+                                                <td colSpan="7" className="p-5 border-b border-gray-200 dark:border-gray-700">
+                                                    <div className="flex flex-col md:flex-row gap-5">
+                                                        <ToolImage tool={tool} className="w-full md:w-60 h-44" rounded="rounded-lg" />
+
+                                                        <div className="flex-1 space-y-4 min-w-0">
+                                                            <div>
+                                                                <h3 className="font-bold text-base text-gray-900 dark:text-gray-100 mb-1">{tool.name}</h3>
+                                                                <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">
+                                                                    {tool.description || 'No description provided.'}
+                                                                </p>
+                                                            </div>
+
+                                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white dark:bg-gray-800 p-3 rounded-lg border dark:border-gray-700">
+                                                                <div>
+                                                                    <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-0.5">Category</div>
+                                                                    <div className="text-sm text-gray-800 dark:text-gray-200 font-medium">{tool.category}</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-0.5 flex items-center gap-1.5">
+                                                                        <span>Rate</span>
+                                                                        {onOpenPricingModal && (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={onOpenPricingModal}
+                                                                                className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-normal normal-case inline-flex items-center gap-0.5"
+                                                                            >
+                                                                                <Icon className="fas fa-info-circle text-[9px]" /> rates
+                                                                            </button>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="text-sm font-medium flex items-center gap-1.5">
+                                                                        <RateCategoryBadge rate={tool.rate_category} />
+                                                                    </div>
+                                                                </div>
+                                                                <div>
+                                                                    <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-0.5">Location</div>
+                                                                    <div className="text-sm text-gray-800 dark:text-gray-200 font-medium">{tool.location || 'Main Cleanroom'}</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-0.5">System ID</div>
+                                                                    <div className="text-sm font-mono text-gray-800 dark:text-gray-200 tabular-nums">#{tool.id}</div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="border dark:border-gray-700 rounded-lg p-3 bg-white dark:bg-gray-800">
+                                                                <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                                                    <Icon className="fas fa-id-badge text-blue-600 dark:text-blue-400" />
+                                                                    Tool Responsible Contact Details
+                                                                </div>
+                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                                    <div>
+                                                                        <span className="text-[11px] text-gray-400 font-medium uppercase block">Primary Contact</span>
+                                                                        <ToolResponsibleBadge responsible={tool.primary_responsible} />
+                                                                    </div>
+                                                                    {tool.secondary_responsible && (
+                                                                        <div>
+                                                                            <span className="text-[11px] text-gray-400 font-medium uppercase block">Secondary Contact</span>
+                                                                            <ToolResponsibleBadge responsible={tool.secondary_responsible} />
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+
+                                                            {isResponsible && (toolPendingReqs.length > 0 || toolPendingBookings.length > 0) && (
+                                                                <ToolPendingActionsSection
+                                                                    toolPendingReqs={toolPendingReqs}
+                                                                    toolPendingBookings={toolPendingBookings}
+                                                                    onApproveRequest={onApproveRequest}
+                                                                    onRejectRequest={onRejectRequest}
+                                                                    onConfirmBooking={onConfirmBooking}
+                                                                    onRejectBooking={onRejectBooking}
+                                                                />
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </React.Fragment>
+                                );
+                            })}
+                        </tbody>
+                    </table>
                 </div>
             )}
 
             {toolsList.length === 0 && (
-                <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                    No tools found in this section.
+                <div className="p-8 text-center text-gray-500 dark:text-gray-400 space-y-2">
+                    <Icon className="fas fa-microscope text-2xl opacity-40 block mx-auto" />
+                    <p className="text-sm font-medium">No tools found in this section.</p>
+                    {hasActiveFilters && onClearFilters && (
+                        <button type="button" onClick={onClearFilters} className="btn btn-secondary btn-sm">
+                            Clear filters
+                        </button>
+                    )}
                 </div>
             )}
-        </div>
+        </section>
     );
 };
 
@@ -808,9 +985,12 @@ const ToolList = ({
 }) => {
     const [filterCategory, setFilterCategory] = useState('All');
     const [filterRateCategory, setFilterRateCategory] = useState('All');
+    const [filterStatus, setFilterStatus] = useState('All');
+    const [filterAccess, setFilterAccess] = useState('all'); // 'all' | 'bookable' | 'pending' | 'needs_access'
     const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [expandedToolId, setExpandedToolId] = useState(null);
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [viewMode, setViewMode] = useState(() => {
         try {
             return localStorage.getItem('mmi_equipment_view') || 'table';
@@ -818,6 +998,8 @@ const ToolList = ({
             return 'table';
         }
     });
+
+    const isAdmin = profile?.access_level === 'admin';
 
     const handleViewModeChange = (mode) => {
         setViewMode(mode);
@@ -833,11 +1015,10 @@ const ToolList = ({
     };
 
     const categories = useMemo(() => {
-        const cats = new Set(tools.map(t => t.category));
+        const cats = new Set(tools.map(t => t.category).filter(Boolean));
         return ['All', ...Array.from(cats).sort()];
     }, [tools]);
 
-    // Map pending items by tool_id for instant O(1) lookup
     const pendingRequestsByTool = useMemo(() => {
         const map = {};
         for (const req of pendingRequests) {
@@ -856,17 +1037,8 @@ const ToolList = ({
         return map;
     }, [pendingBookings]);
 
-    const filteredTools = tools.filter(t => {
-        const matchesCategory = filterCategory === 'All' || t.category === filterCategory;
-        const matchesRate = filterRateCategory === 'All' || (t.rate_category || 'A') === filterRateCategory;
-        const matchesSearch = t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            t.id.toString().includes(searchQuery) ||
-            (t.description && t.description.toLowerCase().includes(searchQuery.toLowerCase()));
-        return matchesCategory && matchesRate && matchesSearch;
-    });
-
     const isAuthorized = (t) => {
-        if (profile?.access_level === 'admin' || !t.license_req) return true;
+        if (isAdmin || !t.license_req) return true;
         const level = getToolAccessLevel(profile, t.id);
         return level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
     };
@@ -876,42 +1048,311 @@ const ToolList = ({
         return getToolAccessLevel(profile, t.id) === TOOL_ACCESS_LEVELS.LEVEL_1;
     };
 
+    const kpiStats = useMemo(() => {
+        let authorizedCount = 0;
+        let readyToBookCount = 0;
+        let operationalCount = 0;
+        let restrictedCount = 0;
+        let userPendingCount = 0;
+
+        for (const t of tools) {
+            const auth = isAdmin || !t.license_req || [TOOL_ACCESS_LEVELS.LEVEL_2, TOOL_ACCESS_LEVELS.LEVEL_3].includes(getToolAccessLevel(profile, t.id));
+            if (auth) authorizedCount++;
+            else restrictedCount++;
+            if (t.status === 'up') operationalCount++;
+            if (auth && t.status === 'up') readyToBookCount++;
+            if (isAdmin || isToolResponsibleUser(t, profile)) {
+                userPendingCount += (pendingRequestsByTool[t.id]?.length || 0) + (pendingBookingsByTool[t.id]?.length || 0);
+            }
+        }
+
+        return {
+            total: tools.length,
+            authorizedCount,
+            readyToBookCount,
+            operationalCount,
+            restrictedCount,
+            userPendingCount
+        };
+    }, [tools, profile, isAdmin, pendingRequestsByTool, pendingBookingsByTool]);
+
+    const filteredTools = tools.filter(t => {
+        const matchesCategory = filterCategory === 'All' || t.category === filterCategory;
+        const matchesRate = filterRateCategory === 'All' || (t.rate_category || 'A') === filterRateCategory;
+        const matchesStatus = filterStatus === 'All' || t.status === filterStatus;
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch = !q ||
+            t.name.toLowerCase().includes(q) ||
+            t.id.toString().includes(q) ||
+            (t.location && t.location.toLowerCase().includes(q)) ||
+            (t.description && t.description.toLowerCase().includes(q));
+
+        let matchesAccess = true;
+        if (filterAccess === 'bookable') {
+            matchesAccess = isAuthorized(t) && t.status === 'up';
+        } else if (filterAccess === 'needs_access') {
+            matchesAccess = !isAuthorized(t);
+        } else if (filterAccess === 'pending') {
+            const responsible = isAdmin || isToolResponsibleUser(t, profile);
+            const cnt = responsible ? ((pendingRequestsByTool[t.id]?.length || 0) + (pendingBookingsByTool[t.id]?.length || 0)) : 0;
+            matchesAccess = cnt > 0;
+        }
+
+        return matchesCategory && matchesRate && matchesStatus && matchesSearch && matchesAccess;
+    });
+
     const authorizedTools = filteredTools.filter(isAuthorized);
     const trainingTools = filteredTools.filter(isInTraining);
     const otherTools = filteredTools.filter(t => !isAuthorized(t) && !isInTraining(t));
 
+    const hasActiveFilters = Boolean(
+        searchQuery.trim() ||
+        filterCategory !== 'All' ||
+        filterRateCategory !== 'All' ||
+        filterStatus !== 'All' ||
+        filterAccess !== 'all'
+    );
+
+    const secondaryFilterCount = [
+        filterCategory !== 'All',
+        filterRateCategory !== 'All',
+        filterStatus !== 'All'
+    ].filter(Boolean).length;
+
+    const clearAllFilters = () => {
+        setSearchQuery('');
+        setFilterCategory('All');
+        setFilterRateCategory('All');
+        setFilterStatus('All');
+        setFilterAccess('all');
+    };
+
     return (
-        <div className="space-y-4">
-            {/* Filter and Control Bar */}
-            <div className="card p-4 space-y-3">
+        <div className="space-y-5">
+            {/* Page Header */}
+            <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800/60">
+                        <Icon className="fas fa-microscope text-lg" />
+                    </div>
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+                            Equipment List
+                        </h1>
+                        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                            Browse cleanroom and analytical instruments, check availability and access levels, and book or apply for training.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        onClick={() => setIsPricingModalOpen(true)}
+                        className="btn btn-secondary btn-sm flex items-center justify-center gap-1.5"
+                        title="View official equipment hourly rate table for External, University, and Department users"
+                    >
+                        <Icon className="fas fa-table text-blue-600 dark:text-blue-400" />
+                        <span>Rates &amp; Access Modes</span>
+                    </button>
+                    {isAdmin && onOpenAddModal && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => onOpenAddModal('bulk')}
+                                className="btn btn-secondary btn-sm flex items-center justify-center gap-1.5"
+                                title="Import equipment from CSV file"
+                            >
+                                <Icon className="fas fa-file-csv" />
+                                <span>Import CSV</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onOpenAddModal('single')}
+                                className="btn btn-primary btn-sm flex items-center justify-center gap-1.5"
+                            >
+                                <Icon className="fas fa-plus" />
+                                <span>Add Equipment</span>
+                            </button>
+                        </>
+                    )}
+                </div>
+            </header>
+
+            {/* Interactive 4-Card KPI Summary Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <button
+                    type="button"
+                    aria-pressed={filterStatus === 'All' && filterAccess === 'all'}
+                    onClick={() => { setFilterStatus('All'); setFilterAccess('all'); }}
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-blue-500 ${
+                        filterStatus === 'All' && filterAccess === 'all' ? 'ring-2 ring-blue-500/25' : 'hover:shadow-md'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">All Instruments</span>
+                        <Icon className="fas fa-microscope text-blue-500 text-xs" />
+                    </div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">{kpiStats.total}</span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+                            ({kpiStats.authorizedCount} authorized)
+                        </span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    aria-pressed={filterAccess === 'bookable'}
+                    onClick={() => setFilterAccess(prev => prev === 'bookable' ? 'all' : 'bookable')}
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-emerald-500 ${
+                        filterAccess === 'bookable' ? 'ring-2 ring-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Ready to Book</span>
+                        <Icon className="fas fa-check-circle text-emerald-500 text-xs" />
+                    </div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                            {kpiStats.readyToBookCount}
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                            {filterAccess === 'bookable' ? 'Filtered' : 'Available now'}
+                        </span>
+                    </div>
+                </button>
+
+                <button
+                    type="button"
+                    aria-pressed={filterStatus === 'up'}
+                    onClick={() => setFilterStatus(prev => prev === 'up' ? 'All' : 'up')}
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-indigo-500 ${
+                        filterStatus === 'up' ? 'ring-2 ring-indigo-500/40 bg-indigo-50/40 dark:bg-indigo-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Operational (Up)</span>
+                        <Icon className="fas fa-bolt text-indigo-500 text-xs" />
+                    </div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
+                            {kpiStats.operationalCount}
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+                            / {kpiStats.total} up
+                        </span>
+                    </div>
+                </button>
+
+                {kpiStats.userPendingCount > 0 ? (
+                    <button
+                        type="button"
+                        aria-pressed={filterAccess === 'pending'}
+                        onClick={() => setFilterAccess(prev => prev === 'pending' ? 'all' : 'pending')}
+                        className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-amber-500 ${
+                            filterAccess === 'pending' ? 'ring-2 ring-amber-500/40 bg-amber-50/40 dark:bg-amber-900/10' : 'hover:shadow-md'
+                        }`}
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Pending Approvals</span>
+                            <Icon className="fas fa-bell text-amber-500 text-xs" />
+                        </div>
+                        <div className="mt-1.5 flex items-baseline gap-2">
+                            <span className="text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                                {kpiStats.userPendingCount}
+                            </span>
+                            <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                {filterAccess === 'pending' ? 'Filtered' : 'Needs review'}
+                            </span>
+                        </div>
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        aria-pressed={filterAccess === 'needs_access'}
+                        onClick={() => setFilterAccess(prev => prev === 'needs_access' ? 'all' : 'needs_access')}
+                        className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-purple-500 ${
+                            filterAccess === 'needs_access' ? 'ring-2 ring-purple-500/40 bg-purple-50/40 dark:bg-purple-900/10' : 'hover:shadow-md'
+                        }`}
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Training / Restricted</span>
+                            <Icon className="fas fa-graduation-cap text-purple-500 text-xs" />
+                        </div>
+                        <div className="mt-1.5 flex items-baseline gap-2">
+                            <span className="text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
+                                {kpiStats.restrictedCount}
+                            </span>
+                            <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                {filterAccess === 'needs_access' ? 'Filtered' : 'License required'}
+                            </span>
+                        </div>
+                    </button>
+                )}
+            </div>
+
+            {/* Search, Filter & View-Mode Toolbar */}
+            <section aria-label="Equipment filters" className="card p-4 space-y-3 relative">
                 <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                    <div className="flex-1 relative">
+                    <div className="flex-1 relative min-w-0">
+                        <Icon className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none" />
                         <input
                             aria-label="Search equipment"
-                            type="text"
-                            placeholder="Search equipment name, ID, or description..."
-                            className="input-field pl-9 pr-11"
+                            type="search"
+                            placeholder="Search equipment name, ID, location, or description..."
+                            className="input-field pl-9 pr-10"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
-                        <Icon className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm" />
                         {searchQuery && (
                             <button
                                 type="button"
                                 onClick={() => setSearchQuery('')}
                                 aria-label="Clear search"
-                                className="w-10 h-10 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+                                className="w-9 h-9 flex items-center justify-center absolute right-1 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
                             >
-                                <Icon className="fas fa-times" />
+                                <Icon className="fas fa-times text-xs" />
                             </button>
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                        <select
+                            aria-label="Filter by status"
+                            value={filterStatus}
+                            onChange={(e) => setFilterStatus(e.target.value)}
+                            className="select-input hidden md:block"
+                        >
+                            <option value="All">All Statuses</option>
+                            <option value="up">Available (Up)</option>
+                            <option value="service">Under maintenance</option>
+                            <option value="down">Unavailable (Down)</option>
+                        </select>
+
+                        <button
+                            type="button"
+                            onClick={() => setMobileFiltersOpen(prev => !prev)}
+                            aria-expanded={mobileFiltersOpen}
+                            className="md:hidden btn btn-secondary btn-sm flex items-center justify-between gap-2 w-full"
+                        >
+                            <span className="flex items-center gap-1.5">
+                                <Icon className="fas fa-sliders-h text-xs" />
+                                <span>Category &amp; Rate Filters</span>
+                                {secondaryFilterCount > 0 && (
+                                    <span className="bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                        {secondaryFilterCount}
+                                    </span>
+                                )}
+                            </span>
+                            <Icon className={`fas ${mobileFiltersOpen ? 'fa-chevron-up' : 'fa-chevron-down'} text-xs`} />
+                        </button>
+
                         {/* Desktop View Mode Toggle (Grid vs Table) */}
                         <div className="hidden lg:inline-flex items-center rounded-lg border border-gray-200 dark:border-gray-700 p-0.5 bg-gray-50 dark:bg-gray-900">
                             <button
                                 type="button"
+                                aria-pressed={viewMode === 'table'}
                                 onClick={() => handleViewModeChange('table')}
                                 className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
                                     viewMode === 'table'
@@ -925,6 +1366,7 @@ const ToolList = ({
                             </button>
                             <button
                                 type="button"
+                                aria-pressed={viewMode === 'grid'}
                                 onClick={() => handleViewModeChange('grid')}
                                 className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
                                     viewMode === 'grid'
@@ -937,61 +1379,58 @@ const ToolList = ({
                                 <span>Grid</span>
                             </button>
                         </div>
-
-                        {profile?.access_level === 'admin' && onOpenAddModal && (
-                            <div className="flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => onOpenAddModal('single')}
-                                    className="btn btn-primary btn-sm flex items-center gap-1.5 whitespace-nowrap min-h-[44px] sm:min-h-[36px]"
-                                >
-                                    <Icon className="fas fa-plus" />
-                                    Add Equipment
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => onOpenAddModal('bulk')}
-                                    className="btn btn-secondary btn-sm flex items-center gap-1.5 whitespace-nowrap min-h-[44px] sm:min-h-[36px]"
-                                    title="Import equipment from CSV file"
-                                >
-                                    <Icon className="fas fa-file-csv" />
-                                    Import CSV
-                                </button>
-                            </div>
-                        )}
                     </div>
                 </div>
 
-                {/* Horizontal Category Filter Chips */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin min-w-0 max-w-full snap-x snap-proximity">
-                    {categories.map(c => {
-                        const count = c === 'All'
-                            ? tools.length
-                            : tools.filter(t => t.category === c).length;
-                        const isSelected = filterCategory === c;
-                        return (
-                            <button
-                                key={c}
-                                type="button"
-                                onClick={() => setFilterCategory(c)}
-                                className={`min-h-[40px] sm:min-h-[32px] snap-start px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                                    isSelected
-                                        ? 'bg-blue-600 text-white shadow-xs'
-                                        : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                                }`}
-                            >
-                                <span>{c}</span>
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}>
-                                    {count}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
+                {/* Collapsible Secondary Filters on Mobile (< md), Always Visible on md+ */}
+                <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} md:block space-y-2.5 pt-2 border-t border-gray-100 dark:border-gray-700/60`}>
+                    <div className="md:hidden">
+                        <label htmlFor="mobile-tool-status-filter" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                            Operational status
+                        </label>
+                        <select
+                            id="mobile-tool-status-filter"
+                            value={filterStatus}
+                            onChange={(e) => setFilterStatus(e.target.value)}
+                            className="select-input w-full"
+                        >
+                            <option value="All">All Statuses</option>
+                            <option value="up">Available (Up)</option>
+                            <option value="service">Under maintenance</option>
+                            <option value="down">Unavailable (Down)</option>
+                        </select>
+                    </div>
 
-                {/* Horizontal Rate Category Filter Chips & Guide Button */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t dark:border-gray-700/60 pt-2.5">
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin min-w-0 max-w-full snap-x snap-proximity">
+                    {/* Horizontal Category Filter Chips */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0 max-w-full snap-x snap-proximity">
+                        {categories.map(c => {
+                            const count = c === 'All'
+                                ? tools.length
+                                : tools.filter(t => t.category === c).length;
+                            const isSelected = filterCategory === c;
+                            return (
+                                <button
+                                    key={c}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => setFilterCategory(c)}
+                                    className={`min-h-[40px] sm:min-h-[32px] snap-start px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                                        isSelected
+                                            ? 'bg-blue-600 text-white shadow-xs'
+                                            : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                                    }`}
+                                >
+                                    <span>{c}</span>
+                                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${isSelected ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}>
+                                        {count}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Horizontal Rate Category Filter Chips */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0 max-w-full snap-x snap-proximity">
                         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 mr-1 shrink-0">Rate:</span>
                         {['All', 'A', 'B', 'C', 'D'].map(rate => {
                             const count = rate === 'All'
@@ -1004,6 +1443,7 @@ const ToolList = ({
                                 <button
                                     key={rate}
                                     type="button"
+                                    aria-pressed={isSelected}
                                     onClick={() => setFilterRateCategory(rate)}
                                     className={`min-h-[40px] sm:min-h-[32px] snap-start px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer ${
                                         isSelected
@@ -1012,29 +1452,79 @@ const ToolList = ({
                                     }`}
                                 >
                                     <span>{rate === 'All' ? 'All Rates' : `Rate ${rate}`}</span>
-                                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${isSelected ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}>
+                                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${isSelected ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}>
                                         {count}
                                     </span>
                                 </button>
                             );
                         })}
                     </div>
-
-                    <button
-                        type="button"
-                        onClick={() => setIsPricingModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition shrink-0 cursor-pointer shadow-xs"
-                        title="View official equipment hourly rate table for External, University, and Department users"
-                    >
-                        <Icon className="fas fa-table text-blue-600 dark:text-blue-400" />
-                        <span>Rates & Access Modes</span>
-                    </button>
                 </div>
-            </div>
 
-            <ToolTable
+                {/* Live Result Count & Active Filter Chips */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-700/60 text-xs text-gray-500 dark:text-gray-400">
+                    <span role="status" className="tabular-nums font-medium">
+                        Showing {filteredTools.length} of {tools.length} instruments
+                    </span>
+                    {hasActiveFilters && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {filterCategory !== 'All' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterCategory('All')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Category: {filterCategory}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            {filterRateCategory !== 'All' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterRateCategory('All')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Rate: {filterRateCategory}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            {filterStatus !== 'All' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterStatus('All')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Status: {filterStatus}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            {filterAccess !== 'all' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterAccess('all')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Filter: {filterAccess === 'bookable' ? 'Ready to Book' : filterAccess === 'pending' ? 'Pending Approvals' : 'Restricted'}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={clearAllFilters}
+                                className="text-blue-600 dark:text-blue-400 hover:underline font-semibold ml-1 cursor-pointer"
+                            >
+                                Clear filters
+                            </button>
+                        </div>
+                    )}
+                </div>
+            </section>
+
+            <ToolSection
                 toolsList={authorizedTools}
                 title="My Authorized Equipment"
+                accentIcon="fa-check-circle"
+                accentClass="text-emerald-600 dark:text-emerald-400"
                 profile={profile}
                 viewMode={viewMode}
                 onStatusChange={onStatusChange}
@@ -1049,12 +1539,16 @@ const ToolList = ({
                 onConfirmBooking={onConfirmBooking}
                 onRejectBooking={onRejectBooking}
                 onOpenPricingModal={() => setIsPricingModalOpen(true)}
+                hasActiveFilters={hasActiveFilters}
+                onClearFilters={clearAllFilters}
             />
 
             {trainingTools.length > 0 && (
-                <ToolTable
+                <ToolSection
                     toolsList={trainingTools}
                     title="Equipment In Training (Level I)"
+                    accentIcon="fa-user-graduate"
+                    accentClass="text-amber-600 dark:text-amber-400"
                     profile={profile}
                     viewMode={viewMode}
                     onStatusChange={onStatusChange}
@@ -1073,9 +1567,11 @@ const ToolList = ({
             )}
 
             {otherTools.length > 0 && (
-                <ToolTable
+                <ToolSection
                     toolsList={otherTools}
                     title="Other Available Equipment"
+                    accentIcon="fa-layer-group"
+                    accentClass="text-gray-500 dark:text-gray-400"
                     profile={profile}
                     viewMode={viewMode}
                     onStatusChange={onStatusChange}

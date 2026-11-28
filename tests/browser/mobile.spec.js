@@ -486,4 +486,42 @@ test.describe('Mobile UI/UX regressions', () => {
         await expect(page.getByRole('heading', { name: /Manage Access: Bob Beta/ })).toBeVisible();
         await assertNoHorizontalOverflow(page);
     });
+
+    test('Equipment List adapts between mobile cards (360x800) and sortable desktop table/grid (1280x800)', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 800 });
+        await setupSession(page, { role: 'user' });
+        await page.goto('./?view=tools');
+
+        await expect(page.getByRole('heading', { name: 'Equipment List' })).toBeVisible();
+        await expect(page.getByRole('region', { name: 'My Authorized Equipment' })).toBeHidden();
+        await expect(page.getByRole('button', { name: 'View availability / Book' }).first()).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+
+        const filtersToggle = page.getByRole('button', { name: /Category & Rate Filters/i });
+        await expect(filtersToggle).toHaveAttribute('aria-expanded', 'false');
+        await filtersToggle.tap();
+        await expect(filtersToggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByRole('button', { name: /Rate A/i })).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+
+        await page.setViewportSize({ width: 1280, height: 800 });
+        const authRegion = page.getByRole('region', { name: 'My Authorized Equipment' });
+        await expect(authRegion).toBeVisible();
+        await expect(authRegion.locator('tbody tr')).toHaveCount(2);
+
+        await page.getByRole('button', { name: /Operational \(Up\)/i }).click();
+        await expect(authRegion.locator('tbody tr')).toHaveCount(1);
+        await expect(authRegion.locator('tbody tr').first()).toContainText('Test equipment');
+
+        await page.getByRole('button', { name: /All Instruments/i }).click();
+        await expect(authRegion.locator('tbody tr')).toHaveCount(2);
+
+        await page.getByRole('button', { name: 'Grid', exact: true }).click();
+        await expect(authRegion).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Details' }).first()).toBeVisible();
+
+        await page.getByRole('button', { name: 'Table', exact: true }).click();
+        await expect(authRegion).toBeVisible();
+        await assertNoHorizontalOverflow(page);
+    });
 });

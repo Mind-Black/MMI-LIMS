@@ -9,7 +9,7 @@ import {
     CalendarCheck, CalendarPlus, Folder, Check, MailPlus, Info, Send,
     Phone, DoorOpen, Bell, Zap, History, Search, Filter, SlidersHorizontal,
     MapPin, Shield, Briefcase, ChevronDown, ChevronUp, ArrowUpDown,
-    ArrowUp, ArrowDown, Ban, CheckCheck, Layers
+    ArrowUp, ArrowDown, Ban, CheckCheck, Layers, LayoutGrid, Contact, Table
 } from 'lucide-react';
 
 const icons = {
@@ -83,7 +83,11 @@ const icons = {
     'fa-file-export': Download,
     'fa-ban': Ban,
     'fa-check-double': CheckCheck,
-    'fa-layer-group': Layers
+    'fa-layer-group': Layers,
+    'fa-list': List,
+    'fa-th-large': LayoutGrid,
+    'fa-id-badge': Contact,
+    'fa-table': Table
 };
 
 const Icon = ({ className = '', ...props }) => {
