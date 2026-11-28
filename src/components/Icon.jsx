@@ -4,7 +4,12 @@ import {
     Plus, RefreshCw, Copy, CircleCheck, TriangleAlert, CircleAlert,
     Link, X, LoaderCircle, ChevronLeft, ChevronRight, Mail, Camera,
     CircleX, Circle, Clock, FileSpreadsheet, Upload, Download, Server,
-    Pencil, Trash2, GraduationCap, Tag, ArrowRight, ArrowLeft
+    Pencil, Trash2, GraduationCap, Tag, ArrowRight, ArrowLeft,
+    User, ShieldCheck, UserPlus, UserCheck, Award, Calendar, CalendarX,
+    CalendarCheck, CalendarPlus, Folder, Check, MailPlus, Info, Send,
+    Phone, DoorOpen, Bell, Zap, History, Search, Filter, SlidersHorizontal,
+    MapPin, Shield, Briefcase, ChevronDown, ChevronUp, ArrowUpDown,
+    ArrowUp, ArrowDown, Ban, CheckCheck, Layers
 } from 'lucide-react';
 
 const icons = {
@@ -42,7 +47,43 @@ const icons = {
     'fa-user-graduate': GraduationCap,
     'fa-tags': Tag,
     'fa-arrow-right': ArrowRight,
-    'fa-arrow-left': ArrowLeft
+    'fa-arrow-left': ArrowLeft,
+    'fa-user': User,
+    'fa-user-shield': ShieldCheck,
+    'fa-user-plus': UserPlus,
+    'fa-user-check': UserCheck,
+    'fa-award': Award,
+    'fa-calendar-day': Calendar,
+    'fa-calendar-times': CalendarX,
+    'fa-calendar-check': CalendarCheck,
+    'fa-calendar-plus': CalendarPlus,
+    'fa-folder': Folder,
+    'fa-check': Check,
+    'fa-trash-alt': Trash2,
+    'fa-envelope-open-text': MailPlus,
+    'fa-info-circle': Info,
+    'fa-paper-plane': Send,
+    'fa-phone': Phone,
+    'fa-door-open': DoorOpen,
+    'fa-bell': Bell,
+    'fa-bolt': Zap,
+    'fa-history': History,
+    'fa-business-time': Clock,
+    'fa-search': Search,
+    'fa-filter': Filter,
+    'fa-sliders-h': SlidersHorizontal,
+    'fa-map-marker-alt': MapPin,
+    'fa-shield-alt': Shield,
+    'fa-briefcase': Briefcase,
+    'fa-chevron-down': ChevronDown,
+    'fa-chevron-up': ChevronUp,
+    'fa-sort': ArrowUpDown,
+    'fa-sort-up': ArrowUp,
+    'fa-sort-down': ArrowDown,
+    'fa-file-export': Download,
+    'fa-ban': Ban,
+    'fa-check-double': CheckCheck,
+    'fa-layer-group': Layers
 };
 
 const Icon = ({ className = '', ...props }) => {

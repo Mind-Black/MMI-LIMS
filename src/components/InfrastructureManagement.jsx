@@ -3,6 +3,7 @@ import Icon from './Icon';
 import StatusBadge from './StatusBadge';
 import RateCategoryBadge from './RateCategoryBadge';
 import RatePricingModal from './RatePricingModal';
+import ConfirmModal from './ConfirmModal';
 import { supabase } from '../supabaseClient';
 import { useToast } from '../context/useToast';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -11,6 +12,65 @@ import { downloadInfrastructureCsvTemplate } from '../utils/csvHelper';
 const toolImages = import.meta.glob('../assets/tool_thumbnails/*.{jpg,webp,avif}', { eager: true, import: 'default' });
 const getToolImage = (id, width = 256, extension = 'jpg') =>
     toolImages[`../assets/tool_thumbnails/${id}-${width}.${extension}`] || null;
+
+const infraCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const statusRank = { up: 1, service: 2, down: 3 };
+
+const statusTheme = {
+    up: {
+        dot: 'bg-emerald-500',
+        pill: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200',
+        border: 'border-l-emerald-500'
+    },
+    service: {
+        dot: 'bg-amber-500',
+        pill: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-200',
+        border: 'border-l-amber-500'
+    },
+    down: {
+        dot: 'bg-red-500',
+        pill: 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/70 text-red-800 dark:text-red-200',
+        border: 'border-l-red-500'
+    }
+};
+
+const ToolThumbnail = ({ tool, sizeClass = 'w-11 h-11' }) => {
+    const staticImg = getToolImage(tool.id);
+    if (tool.image_url) {
+        return (
+            <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden`}>
+                <img src={tool.image_url} alt={tool.name} className="w-full h-full object-cover" loading="lazy" decoding="async" />
+            </div>
+        );
+    }
+    if (staticImg) {
+        return (
+            <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden`}>
+                <picture className="w-full h-full">
+                    <source type="image/avif" srcSet={`${getToolImage(tool.id, 256, 'avif')} 1x, ${getToolImage(tool.id, 512, 'avif')} 2x`} />
+                    <source type="image/webp" srcSet={`${getToolImage(tool.id, 256, 'webp')} 1x, ${getToolImage(tool.id, 512, 'webp')} 2x`} />
+                    <img src={staticImg} srcSet={`${getToolImage(tool.id, 256)} 1x, ${getToolImage(tool.id, 512)} 2x`} alt={tool.name} className="w-full h-full object-cover" loading="lazy" decoding="async" />
+                </picture>
+            </div>
+        );
+    }
+    return (
+        <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0`}>
+            <Icon className="fas fa-camera text-gray-400 text-sm" />
+        </div>
+    );
+};
+
+const SortIcon = ({ active, direction }) => {
+    if (!active) {
+        return <Icon className="fas fa-sort text-[11px] text-gray-400 opacity-60 group-hover:opacity-100 shrink-0" />;
+    }
+    return (
+        <Icon
+            className={`fas ${direction === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} text-[11px] text-blue-600 dark:text-blue-400 shrink-0`}
+        />
+    );
+};
 
 const InfrastructureManagement = ({
     tools = [],
@@ -22,16 +82,25 @@ const InfrastructureManagement = ({
     const [filterCategory, setFilterCategory] = useState('All');
     const [filterRateCategory, setFilterRateCategory] = useState('All');
     const [filterStatus, setFilterStatus] = useState('All');
+    const [filterLicense, setFilterLicense] = useState('All');
+    const [sortKey, setSortKey] = useState('id');
+    const [sortDir, setSortDir] = useState('asc');
+    const [sortAnnouncement, setSortAnnouncement] = useState('');
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
     const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
     const [isSyncGuideOpen, setIsSyncGuideOpen] = useState(false);
     const [syncGuideToolId, setSyncGuideToolId] = useState('');
     const [editingTool, setEditingTool] = useState(null);
     const [isSavingEdit, setIsSavingEdit] = useState(false);
+    const [toolToDelete, setToolToDelete] = useState(null);
     const [deletingToolId, setDeletingToolId] = useState(null);
     const [availableUsers, setAvailableUsers] = useState([]);
     const { showToast } = useToast();
     const syncGuideDialogRef = useDialogFocus(isSyncGuideOpen, () => setIsSyncGuideOpen(false));
-    const editDialogRef = useDialogFocus(Boolean(editingTool), () => setEditingTool(null));
+    const editDialogRef = useDialogFocus(Boolean(editingTool), () => {
+        if (!isSavingEdit) setEditingTool(null);
+    });
 
     // Fetch users for Tool Responsible assignment dropdown
     useEffect(() => {
@@ -67,20 +136,74 @@ const InfrastructureManagement = ({
         return { total, up, service, down, licenseReq, openAccess: total - licenseReq };
     }, [tools]);
 
-    // Filtered tools
+    // Filtered & sorted tools
     const filteredTools = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
         return tools.filter(tool => {
             const matchesCat = filterCategory === 'All' || tool.category === filterCategory;
             const matchesStatus = filterStatus === 'All' || tool.status === filterStatus;
             const matchesRate = filterRateCategory === 'All' || (tool.rate_category || 'A') === filterRateCategory;
-            const matchesQuery = !searchQuery.trim() ||
-                tool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                String(tool.id).includes(searchQuery) ||
-                (tool.location && tool.location.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                (tool.description && tool.description.toLowerCase().includes(searchQuery.toLowerCase()));
-            return matchesCat && matchesStatus && matchesRate && matchesQuery;
+            const matchesLicense =
+                filterLicense === 'All' ||
+                (filterLicense === 'required' ? Boolean(tool.license_req) : !tool.license_req);
+            const matchesQuery = !q ||
+                tool.name.toLowerCase().includes(q) ||
+                String(tool.id).includes(q) ||
+                (tool.location && tool.location.toLowerCase().includes(q)) ||
+                (tool.description && tool.description.toLowerCase().includes(q));
+            return matchesCat && matchesStatus && matchesRate && matchesLicense && matchesQuery;
         });
-    }, [tools, filterCategory, filterRateCategory, filterStatus, searchQuery]);
+    }, [tools, filterCategory, filterRateCategory, filterStatus, filterLicense, searchQuery]);
+
+    const sortedTools = useMemo(() => {
+        const factor = sortDir === 'asc' ? 1 : -1;
+        return [...filteredTools].sort((a, b) => {
+            let cmp = 0;
+            if (sortKey === 'id') {
+                cmp = (Number(a.id) || 0) - (Number(b.id) || 0);
+            } else if (sortKey === 'name') {
+                cmp = infraCollator.compare(a.name || '', b.name || '');
+            } else if (sortKey === 'category') {
+                cmp = infraCollator.compare(a.category || '', b.category || '') || infraCollator.compare(a.rate_category || 'A', b.rate_category || 'A');
+            } else if (sortKey === 'location') {
+                cmp = infraCollator.compare(a.location || '', b.location || '');
+            } else if (sortKey === 'status') {
+                cmp = (statusRank[a.status] || 99) - (statusRank[b.status] || 99);
+            }
+            if (cmp !== 0) return factor * cmp;
+            return (Number(a.id) || 0) - (Number(b.id) || 0);
+        });
+    }, [filteredTools, sortKey, sortDir]);
+
+    const handleSortColumn = (key, label) => {
+        const nextDir = sortKey === key ? (sortDir === 'asc' ? 'desc' : 'asc') : 'asc';
+        setSortKey(key);
+        setSortDir(nextDir);
+        setSortAnnouncement(`Sorted by ${label}, ${nextDir === 'asc' ? 'ascending' : 'descending'}, ${filteredTools.length} instruments`);
+    };
+
+    const clearAllFilters = () => {
+        setSearchQuery('');
+        setFilterCategory('All');
+        setFilterRateCategory('All');
+        setFilterStatus('All');
+        setFilterLicense('All');
+    };
+
+    const hasActiveFilters = Boolean(
+        searchQuery.trim() ||
+        filterCategory !== 'All' ||
+        filterRateCategory !== 'All' ||
+        filterStatus !== 'All' ||
+        filterLicense !== 'All'
+    );
+
+    const secondaryFilterCount = [
+        filterCategory !== 'All',
+        filterRateCategory !== 'All',
+        filterStatus !== 'All',
+        filterLicense !== 'All'
+    ].filter(Boolean).length;
 
     // Save edited metadata
     const handleSaveEdit = async (e) => {
@@ -140,7 +263,6 @@ const InfrastructureManagement = ({
 
             if (error) throw error;
 
-            // Attach rich responsible profile references
             const primaryUser = availableUsers.find(u => u.id === updates.primary_responsible_id) || null;
             const secondaryUser = availableUsers.find(u => u.id === updates.secondary_responsible_id) || null;
 
@@ -163,11 +285,10 @@ const InfrastructureManagement = ({
         }
     };
 
-    // Decommission / Delete tool
-    const handleDeleteTool = async (tool) => {
-        const confirm = window.confirm(`Are you sure you want to remove "${tool.name}" (ID ${tool.id})? Active and future reservations for this tool will be affected.`);
-        if (!confirm) return;
-
+    // Decommission / Delete tool via ConfirmModal
+    const handleConfirmDeleteTool = async () => {
+        if (!toolToDelete) return;
+        const tool = toolToDelete;
         setDeletingToolId(tool.id);
         try {
             const { error } = await supabase
@@ -181,6 +302,7 @@ const InfrastructureManagement = ({
             if (onToolsChange) {
                 onToolsChange(prev => prev.filter(t => t.id !== tool.id));
             }
+            setToolToDelete(null);
         } catch (err) {
             console.error('Error deleting equipment:', err);
             showToast('Failed to remove equipment: ' + (err.message || 'Unknown error'), 'error');
@@ -214,19 +336,23 @@ const InfrastructureManagement = ({
     const guideBookingsEmail = activeGuideTool?.ms_bookings_email || 'RaithSystem@your-org.edu';
 
     return (
-        <div className="space-y-6">
-            {/* Header & Stats */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                        <Icon className="fas fa-server text-blue-600 dark:text-blue-400" />
-                        Infrastructure Management
-                    </h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                        Configure laboratory equipment, assign designated Tool Responsibles, and manage operational statuses.
-                    </p>
+        <div className="space-y-5">
+            {/* Page Header */}
+            <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800/60">
+                        <Icon className="fas fa-server text-lg" />
+                    </div>
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+                            Infrastructure Management
+                        </h1>
+                        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                            Configure laboratory equipment, assign designated Tool Responsibles, and manage operational statuses.
+                        </p>
+                    </div>
                 </div>
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
                     <button
                         type="button"
                         onClick={() => openSyncGuide()}
@@ -271,108 +397,251 @@ const InfrastructureManagement = ({
                         Add Equipment
                     </button>
                 </div>
-            </div>
+            </header>
 
-            {/* Metric KPI Cards */}
+            {/* Interactive 6-Card Metric KPI Filter Strip */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div className="card p-3 text-center">
-                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Equipment</span>
-                    <span className="text-xl font-bold text-gray-800 dark:text-gray-100 block mt-1">{stats.total}</span>
-                </div>
-                <div className="card p-3 text-center border-l-4 border-l-green-500">
-                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Operational (Up)</span>
-                    <span className="text-xl font-bold text-green-600 dark:text-green-400 block mt-1">{stats.up}</span>
-                </div>
-                <div className="card p-3 text-center border-l-4 border-l-yellow-500">
-                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">In Service</span>
-                    <span className="text-xl font-bold text-yellow-600 dark:text-yellow-400 block mt-1">{stats.service}</span>
-                </div>
-                <div className="card p-3 text-center border-l-4 border-l-red-500">
-                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Offline (Down)</span>
-                    <span className="text-xl font-bold text-red-600 dark:text-red-400 block mt-1">{stats.down}</span>
-                </div>
-                <div className="card p-3 text-center">
-                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">License Required</span>
-                    <span className="text-xl font-bold text-blue-600 dark:text-blue-400 block mt-1">{stats.licenseReq}</span>
-                </div>
-                <div className="card p-3 text-center">
-                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Open Access</span>
-                    <span className="text-xl font-bold text-purple-600 dark:text-purple-400 block mt-1">{stats.openAccess}</span>
-                </div>
+                <button
+                    type="button"
+                    aria-pressed={filterStatus === 'All' && filterLicense === 'All'}
+                    onClick={() => { setFilterStatus('All'); setFilterLicense('All'); }}
+                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-slate-400 ${
+                        filterStatus === 'All' && filterLicense === 'All' ? 'ring-2 ring-blue-500/25' : 'hover:shadow-md'
+                    }`}
+                >
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">Total Equipment</span>
+                    <span className="text-xl font-bold text-gray-900 dark:text-gray-100 block mt-1 tabular-nums">{stats.total}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={filterStatus === 'up'}
+                    onClick={() => setFilterStatus(prev => prev === 'up' ? 'All' : 'up')}
+                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-emerald-500 ${
+                        filterStatus === 'up' ? 'ring-2 ring-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">Operational (Up)</span>
+                    <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400 block mt-1 tabular-nums">{stats.up}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={filterStatus === 'service'}
+                    onClick={() => setFilterStatus(prev => prev === 'service' ? 'All' : 'service')}
+                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-amber-500 ${
+                        filterStatus === 'service' ? 'ring-2 ring-amber-500/40 bg-amber-50/40 dark:bg-amber-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">In Service</span>
+                    <span className="text-xl font-bold text-amber-600 dark:text-amber-400 block mt-1 tabular-nums">{stats.service}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={filterStatus === 'down'}
+                    onClick={() => setFilterStatus(prev => prev === 'down' ? 'All' : 'down')}
+                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-red-500 ${
+                        filterStatus === 'down' ? 'ring-2 ring-red-500/40 bg-red-50/40 dark:bg-red-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">Offline (Down)</span>
+                    <span className="text-xl font-bold text-red-600 dark:text-red-400 block mt-1 tabular-nums">{stats.down}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={filterLicense === 'required'}
+                    onClick={() => setFilterLicense(prev => prev === 'required' ? 'All' : 'required')}
+                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-blue-500 ${
+                        filterLicense === 'required' ? 'ring-2 ring-blue-500/40 bg-blue-50/40 dark:bg-blue-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">License Required</span>
+                    <span className="text-xl font-bold text-blue-600 dark:text-blue-400 block mt-1 tabular-nums">{stats.licenseReq}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={filterLicense === 'open'}
+                    onClick={() => setFilterLicense(prev => prev === 'open' ? 'All' : 'open')}
+                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-purple-500 ${
+                        filterLicense === 'open' ? 'ring-2 ring-purple-500/40 bg-purple-50/40 dark:bg-purple-900/10' : 'hover:shadow-md'
+                    }`}
+                >
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">Open Access</span>
+                    <span className="text-xl font-bold text-purple-600 dark:text-purple-400 block mt-1 tabular-nums">{stats.openAccess}</span>
+                </button>
             </div>
 
-            {/* Filter and Search Bar */}
-            <div className="card p-4 flex flex-col md:flex-row gap-3">
-                <div className="flex-1">
-                    <input
-                        type="text"
-                        placeholder="Search equipment by name, ID, location, or notes..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="input-field"
-                        aria-label="Search equipment"
-                    />
+            {/* Search & Filter Toolbar */}
+            <section aria-label="Infrastructure filters" className="card p-4 space-y-3">
+                <div className="flex flex-col md:flex-row gap-3">
+                    <div className="flex-1 min-w-0">
+                        <div className="relative">
+                            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-gray-400">
+                                <Icon className="fas fa-search text-xs" />
+                            </span>
+                            <input
+                                type="search"
+                                placeholder="Search equipment by name, ID, location, or notes..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="input-field pl-9 pr-9"
+                                aria-label="Search equipment"
+                            />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery('')}
+                                    aria-label="Clear equipment search"
+                                    className="absolute inset-y-0 right-1.5 my-auto w-8 h-8 flex items-center justify-center rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer"
+                                >
+                                    <Icon className="fas fa-times text-xs" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => setMobileFiltersOpen(prev => !prev)}
+                        aria-expanded={mobileFiltersOpen}
+                        className="md:hidden btn btn-secondary btn-sm flex items-center justify-between gap-2 w-full"
+                    >
+                        <span className="flex items-center gap-1.5">
+                            <Icon className="fas fa-sliders-h text-xs" />
+                            <span>Filters</span>
+                            {secondaryFilterCount > 0 && (
+                                <span className="bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                    {secondaryFilterCount}
+                                </span>
+                            )}
+                        </span>
+                        <Icon className={`fas ${mobileFiltersOpen ? 'fa-chevron-up' : 'fa-chevron-down'} text-xs`} />
+                    </button>
+
+                    <div className={`${mobileFiltersOpen ? 'grid' : 'hidden'} md:grid grid-cols-1 sm:grid-cols-2 lg:flex gap-2 shrink-0`}>
+                        <select
+                            value={filterCategory}
+                            onChange={(e) => setFilterCategory(e.target.value)}
+                            className="select-input w-full lg:w-auto"
+                            aria-label="Filter by category"
+                        >
+                            {categories.map(cat => (
+                                <option key={cat} value={cat}>{cat === 'All' ? 'All Categories' : cat}</option>
+                            ))}
+                        </select>
+                        <select
+                            value={filterRateCategory}
+                            onChange={(e) => setFilterRateCategory(e.target.value)}
+                            className="select-input w-full lg:w-auto"
+                            aria-label="Filter by rate category"
+                        >
+                            <option value="All">All Rates (A–D)</option>
+                            <option value="A">Rate A</option>
+                            <option value="B">Rate B</option>
+                            <option value="C">Rate C</option>
+                            <option value="D">Rate D</option>
+                        </select>
+                        <select
+                            value={filterStatus}
+                            onChange={(e) => setFilterStatus(e.target.value)}
+                            className="select-input w-full lg:w-auto"
+                            aria-label="Filter by status"
+                        >
+                            <option value="All">All Statuses</option>
+                            <option value="up">Available (Up)</option>
+                            <option value="service">In Service</option>
+                            <option value="down">Unavailable (Down)</option>
+                        </select>
+                        <select
+                            value={filterLicense}
+                            onChange={(e) => setFilterLicense(e.target.value)}
+                            className="select-input w-full lg:w-auto"
+                            aria-label="Filter by license requirement"
+                        >
+                            <option value="All">All Access Modes</option>
+                            <option value="required">License Required</option>
+                            <option value="open">Open Access</option>
+                        </select>
+                    </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 md:flex gap-2">
-                    <select
-                        value={filterCategory}
-                        onChange={(e) => setFilterCategory(e.target.value)}
-                        className="select-input w-full md:w-auto"
-                        aria-label="Filter by category"
-                    >
-                        {categories.map(cat => (
-                            <option key={cat} value={cat}>{cat === 'All' ? 'All Categories' : cat}</option>
-                        ))}
-                    </select>
-                    <select
-                        value={filterRateCategory}
-                        onChange={(e) => setFilterRateCategory(e.target.value)}
-                        className="select-input w-full md:w-auto"
-                        aria-label="Filter by rate category"
-                    >
-                        <option value="All">All Rates (A-D)</option>
-                        <option value="A">Rate A</option>
-                        <option value="B">Rate B</option>
-                        <option value="C">Rate C</option>
-                        <option value="D">Rate D</option>
-                    </select>
-                    <select
-                        value={filterStatus}
-                        onChange={(e) => setFilterStatus(e.target.value)}
-                        className="select-input w-full md:w-auto"
-                        aria-label="Filter by status"
-                    >
-                        <option value="All">All Statuses</option>
-                        <option value="up">Available (Up)</option>
-                        <option value="service">In Service</option>
-                        <option value="down">Unavailable (Down)</option>
-                    </select>
+
+                {/* Active filter chips & result count */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                    <span role="status" className="tabular-nums font-medium">
+                        Showing {sortedTools.length} of {tools.length} instruments
+                    </span>
+                    {hasActiveFilters && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {filterCategory !== 'All' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterCategory('All')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Category: {filterCategory}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            {filterRateCategory !== 'All' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterRateCategory('All')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Rate: {filterRateCategory}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            {filterStatus !== 'All' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterStatus('All')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Status: {filterStatus}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            {filterLicense !== 'All' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFilterLicense('All')}
+                                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                                >
+                                    <span>Access: {filterLicense === 'required' ? 'License Required' : 'Open Access'}</span>
+                                    <Icon className="fas fa-times text-[10px]" />
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={clearAllFilters}
+                                className="text-blue-600 dark:text-blue-400 hover:underline font-semibold ml-1 cursor-pointer"
+                            >
+                                Clear filters
+                            </button>
+                        </div>
+                    )}
                 </div>
-            </div>
+            </section>
 
             {/* Equipment Cards (Mobile) & Table (Desktop) */}
             <div className="card p-0 overflow-hidden">
-                {/* Mobile Equipment Cards */}
+                <span role="status" className="sr-only">{sortAnnouncement}</span>
+
+                {/* Mobile Equipment Cards (< lg) */}
                 <div className="lg:hidden divide-y dark:divide-gray-700">
-                    {filteredTools.map(tool => {
-                        const staticImg = getToolImage(tool.id);
-                        const imgSrc = tool.image_url || staticImg;
+                    {sortedTools.map(tool => {
                         const resp = tool.primary_responsible;
+                        const secResp = tool.secondary_responsible;
                         const respName = resp ? `${resp.first_name || ''} ${resp.last_name || ''}`.trim() : 'Lab Administrator';
+                        const secRespName = secResp ? `${secResp.first_name || ''} ${secResp.last_name || ''}`.trim() : '';
+                        const theme = statusTheme[tool.status] || statusTheme.up;
 
                         return (
-                            <div key={tool.id} className="p-4 space-y-3 text-sm">
+                            <div key={tool.id} className={`p-4 space-y-3 text-sm border-l-4 ${theme.border}`}>
                                 <div className="flex items-start gap-3">
-                                    <div className="w-12 h-12 rounded bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden">
-                                        {imgSrc ? (
-                                            <img src={imgSrc} alt={tool.name} className="w-full h-full object-cover" loading="lazy" />
-                                        ) : (
-                                            <Icon className="fas fa-camera text-gray-400 text-sm" />
-                                        )}
-                                    </div>
+                                    <ToolThumbnail tool={tool} sizeClass="w-12 h-12" />
                                     <div className="min-w-0 flex-1 space-y-1">
                                         <div className="flex items-start justify-between gap-2">
-                                            <div className="font-bold text-gray-800 dark:text-gray-200 break-words">
+                                            <div className="font-bold text-gray-900 dark:text-gray-100 break-words">
                                                 {tool.name}{' '}
                                                 <span className="font-mono text-xs font-normal text-gray-500 dark:text-gray-400">#{tool.id}</span>
                                             </div>
@@ -392,7 +661,7 @@ const InfrastructureManagement = ({
                                                 <button
                                                     type="button"
                                                     onClick={() => openSyncGuide(tool)}
-                                                    className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer"
+                                                    className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer"
                                                     title={`Synced with Microsoft Bookings (${tool.ms_bookings_email})`}
                                                 >
                                                     <Icon className="fas fa-sync-alt text-[10px]" />
@@ -403,16 +672,21 @@ const InfrastructureManagement = ({
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50/70 dark:bg-gray-900/40 p-2.5 rounded-lg border dark:border-gray-700/70">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50/80 dark:bg-gray-900/40 p-3 rounded-lg border dark:border-gray-700/70">
                                     <div className="min-w-0">
                                         <span className="text-gray-500 dark:text-gray-400 block">Tool Responsible</span>
                                         <div className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1 mt-0.5">
-                                            <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[10px] shrink-0" />
+                                            <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[11px] shrink-0" />
                                             <span className="break-words">{respName}</span>
                                         </div>
                                         {resp?.email && (
                                             <div className="text-gray-500 dark:text-gray-400 break-all mt-0.5">
                                                 {resp.email}
+                                            </div>
+                                        )}
+                                        {secRespName && (
+                                            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                                Backup: {secRespName}
                                             </div>
                                         )}
                                     </div>
@@ -470,8 +744,8 @@ const InfrastructureManagement = ({
                                     <button
                                         type="button"
                                         disabled={deletingToolId === tool.id}
-                                        onClick={() => handleDeleteTool(tool)}
-                                        className="btn btn-secondary btn-sm min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 text-red-600 hover:text-red-700 dark:text-red-400"
+                                        onClick={() => setToolToDelete(tool)}
+                                        className="btn btn-outline-danger btn-sm min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5"
                                     >
                                         <Icon className="fas fa-trash" />
                                         Delete
@@ -480,50 +754,122 @@ const InfrastructureManagement = ({
                             </div>
                         );
                     })}
-                    {filteredTools.length === 0 && (
-                        <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                            No laboratory infrastructure matches the selected criteria.
+                    {sortedTools.length === 0 && (
+                        <div className="p-8 text-center text-gray-500 dark:text-gray-400 space-y-2">
+                            <p>No laboratory infrastructure matches the selected criteria.</p>
+                            {hasActiveFilters && (
+                                <button type="button" onClick={clearAllFilters} className="btn btn-secondary btn-sm">
+                                    Clear filters
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>
 
-                {/* Desktop Equipment Table */}
+                {/* Desktop Equipment Table (lg+) */}
                 <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label="Laboratory infrastructure table">
-                    <table className="w-full text-left border-collapse text-sm">
-                        <thead className="bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700">
+                    <table className="w-full text-left border-separate border-spacing-0 text-sm">
+                        <caption className="sr-only">Laboratory infrastructure inventory</caption>
+                        <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 z-10">
                             <tr>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300">ID</th>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300">Equipment</th>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300">Category & Rate</th>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300">Tool Responsible</th>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300">Location</th>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300">Operational Status</th>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300">License</th>
-                                <th className="p-3 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">Actions</th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'id' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('id', 'ID')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>ID</span>
+                                        <SortIcon active={sortKey === 'id'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('name', 'Equipment')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>Equipment</span>
+                                        <SortIcon active={sortKey === 'name'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'category' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('category', 'Category & Rate')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>Category &amp; Rate</span>
+                                        <SortIcon active={sortKey === 'category'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                    Tool Responsible
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'location' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('location', 'Location')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>Location</span>
+                                        <SortIcon active={sortKey === 'location'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSortColumn('status', 'Operational Status')}
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                    >
+                                        <span>Operational Status</span>
+                                        <SortIcon active={sortKey === 'status'} direction={sortDir} />
+                                    </button>
+                                </th>
+                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                    License
+                                </th>
+                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
+                                    Actions
+                                </th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y dark:divide-gray-700">
-                            {filteredTools.map(tool => {
-                                const staticImg = getToolImage(tool.id);
-                                const imgSrc = tool.image_url || staticImg;
+                        <tbody>
+                            {sortedTools.map(tool => {
                                 const resp = tool.primary_responsible;
+                                const secResp = tool.secondary_responsible;
                                 const respName = resp ? `${resp.first_name || ''} ${resp.last_name || ''}`.trim() : 'Lab Administrator';
+                                const secRespName = secResp ? `${secResp.first_name || ''} ${secResp.last_name || ''}`.trim() : '';
+                                const theme = statusTheme[tool.status] || statusTheme.up;
 
                                 return (
-                                    <tr key={tool.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition">
-                                        <td className="p-3 font-mono text-gray-500 dark:text-gray-400 text-xs">
-                                            {tool.id}
+                                    <tr key={tool.id} className="hover:bg-blue-50/25 dark:hover:bg-blue-900/10 transition-colors">
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 font-mono text-gray-500 dark:text-gray-400 text-xs tabular-nums">
+                                            #{tool.id}
                                         </td>
-                                        <td className="p-3">
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70">
                                             <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden">
-                                                    {imgSrc ? (
-                                                        <img src={imgSrc} alt={tool.name} className="w-full h-full object-cover" loading="lazy" />
-                                                    ) : (
-                                                        <Icon className="fas fa-camera text-gray-400 text-sm" />
-                                                    )}
-                                                </div>
-                                                <div>
+                                                <ToolThumbnail tool={tool} sizeClass="w-10 h-10" />
+                                                <div className="min-w-0">
                                                     <div className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5 flex-wrap">
                                                         <span>{tool.name}</span>
                                                         {tool.ms_bookings_sync_enabled && tool.ms_bookings_email && (
@@ -546,7 +892,7 @@ const InfrastructureManagement = ({
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="p-3">
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70">
                                             <div className="flex items-center gap-1.5 flex-wrap">
                                                 <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-semibold">
                                                     {tool.category}
@@ -554,53 +900,65 @@ const InfrastructureManagement = ({
                                                 <RateCategoryBadge rate={tool.rate_category} />
                                             </div>
                                         </td>
-                                        <td className="p-3 text-xs">
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-xs">
                                             <div className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1">
-                                                <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[10px]" />
+                                                <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[11px] shrink-0" />
                                                 <span>{respName}</span>
                                             </div>
                                             {resp?.email && (
-                                                <div className="text-gray-500 dark:text-gray-400 text-[11px] truncate max-w-[150px]">
+                                                <div className="text-gray-500 dark:text-gray-400 text-[11px] truncate max-w-[165px]">
                                                     {resp.email}
                                                 </div>
                                             )}
+                                            {secRespName && (
+                                                <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                                    + Backup: {secRespName}
+                                                </div>
+                                            )}
                                         </td>
-                                        <td className="p-3 text-gray-700 dark:text-gray-300 text-xs">
-                                            {tool.location || <span className="text-gray-400 italic">Unassigned</span>}
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-gray-700 dark:text-gray-300 text-xs">
+                                            {tool.location ? (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Icon className="fas fa-map-marker-alt text-gray-400 text-[10px]" />
+                                                    <span>{tool.location}</span>
+                                                </span>
+                                            ) : (
+                                                <span className="text-gray-400 italic">Unassigned</span>
+                                            )}
                                         </td>
-                                        <td className="p-3">
-                                            <div className="flex items-center gap-2">
-                                                <StatusBadge status={tool.status} />
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                            <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${theme.pill}`}>
+                                                <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${theme.dot}`} />
                                                 <select
                                                     aria-label={`Status for ${tool.name}`}
                                                     value={tool.status}
                                                     onChange={(e) => onStatusChange(tool.id, e.target.value)}
-                                                    className="select-input text-xs p-1"
+                                                    className="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer pr-1 dark:text-gray-100 [&>option]:bg-white [&>option]:text-gray-900 dark:[&>option]:bg-gray-800 dark:[&>option]:text-gray-100"
                                                 >
-                                                    <option value="up">Up</option>
-                                                    <option value="service">Service</option>
-                                                    <option value="down">Down</option>
+                                                    <option value="up">Available (Up)</option>
+                                                    <option value="service">In Service</option>
+                                                    <option value="down">Offline (Down)</option>
                                                 </select>
                                             </div>
                                         </td>
-                                        <td className="p-3">
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
                                             {tool.license_req ? (
-                                                <span className="text-blue-700 dark:text-blue-400 font-medium text-xs flex items-center gap-1">
-                                                    <Icon className="fas fa-check-circle" /> Required
+                                                <span className="text-blue-700 dark:text-blue-300 font-semibold text-xs inline-flex items-center gap-1 bg-blue-50 dark:bg-blue-900/25 px-2 py-0.5 rounded">
+                                                    <Icon className="fas fa-check-circle text-[11px]" /> Required
                                                 </span>
                                             ) : (
-                                                <span className="text-green-600 dark:text-green-400 text-xs font-medium">
-                                                    Open Access
+                                                <span className="text-emerald-700 dark:text-emerald-300 text-xs font-semibold inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-900/25 px-2 py-0.5 rounded">
+                                                    <Icon className="fas fa-door-open text-[11px]" /> Open Access
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="p-3 text-right">
-                                            <div className="flex justify-end gap-2">
+                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
+                                            <div className="inline-flex justify-end gap-1.5">
                                                 <button
                                                     type="button"
                                                     onClick={() => setEditingTool(tool)}
                                                     aria-label={`Edit ${tool.name}`}
-                                                    className="btn btn-secondary btn-sm p-1.5 text-xs"
+                                                    className="btn btn-secondary btn-sm px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
                                                     title="Edit equipment metadata & Tool Responsibles"
                                                 >
                                                     <Icon className="fas fa-edit" />
@@ -608,9 +966,9 @@ const InfrastructureManagement = ({
                                                 <button
                                                     type="button"
                                                     disabled={deletingToolId === tool.id}
-                                                    onClick={() => handleDeleteTool(tool)}
+                                                    onClick={() => setToolToDelete(tool)}
                                                     aria-label={`Delete ${tool.name}`}
-                                                    className="btn btn-secondary btn-sm p-1.5 text-xs text-red-600 hover:text-red-700"
+                                                    className="btn btn-outline-danger btn-sm px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
                                                     title="Delete / Decommission equipment"
                                                 >
                                                     <Icon className="fas fa-trash" />
@@ -622,228 +980,271 @@ const InfrastructureManagement = ({
                             })}
                         </tbody>
                     </table>
-                    {filteredTools.length === 0 && (
-                        <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                            No laboratory infrastructure matches the selected criteria.
+                    {sortedTools.length === 0 && (
+                        <div className="p-8 text-center text-gray-500 dark:text-gray-400 space-y-2">
+                            <p>No laboratory infrastructure matches the selected criteria.</p>
+                            {hasActiveFilters && (
+                                <button type="button" onClick={clearAllFilters} className="btn btn-secondary btn-sm">
+                                    Clear filters
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>
             </div>
 
-            {/* Edit Metadata Modal */}
+            {/* Edit Metadata Modal (Sticky Header + Sticky Footer) */}
             {editingTool && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 modal-backdrop">
+                <div
+                    className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 modal-backdrop"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !isSavingEdit) setEditingTool(null);
+                    }}
+                >
                     <div
                         ref={editDialogRef}
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="edit-tool-title"
                         tabIndex={-1}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 border dark:border-gray-700 max-h-[90dvh] overflow-y-auto modal-scroll"
+                        className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-xl w-full border dark:border-gray-700 max-h-[90dvh] flex flex-col overflow-hidden"
                     >
-                        <div className="flex justify-between items-center gap-2 border-b dark:border-gray-700 pb-2">
-                            <h3 id="edit-tool-title" className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 min-w-0">
+                        <div className="px-4 sm:px-6 py-3.5 border-b dark:border-gray-700 flex justify-between items-center gap-2 shrink-0">
+                            <h2 id="edit-tool-title" className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 min-w-0">
                                 <Icon className="fas fa-edit text-blue-600 dark:text-blue-400 shrink-0" />
                                 <span className="truncate">Edit Equipment (ID {editingTool.id})</span>
-                            </h3>
+                            </h2>
                             <button
                                 type="button"
                                 onClick={() => setEditingTool(null)}
+                                disabled={isSavingEdit}
                                 aria-label="Close edit equipment dialog"
                                 className="btn-icon shrink-0"
                             >
                                 <Icon className="fas fa-times text-lg" />
                             </button>
                         </div>
-                        <form onSubmit={handleSaveEdit} className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                    Equipment Name
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={editingTool.name}
-                                    onChange={(e) => setEditingTool({ ...editingTool, name: e.target.value })}
-                                    className="input-field text-base sm:text-sm"
-                                />
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                        Category
-                                    </label>
-                                    <input
-                                        type="text"
-                                        required
-                                        value={editingTool.category}
-                                        onChange={(e) => setEditingTool({ ...editingTool, category: e.target.value })}
-                                        className="input-field text-base sm:text-sm"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1 flex items-center justify-between">
-                                        <span className="flex items-center gap-1.5">
-                                            <span>Rate</span>
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsPricingModalOpen(true)}
-                                                className="inline-flex items-center min-h-[28px] px-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer normal-case"
-                                            >
-                                                (guide)
-                                            </button>
-                                        </span>
-                                        <RateCategoryBadge rate={editingTool.rate_category || 'A'} size="xs" />
-                                    </label>
-                                    <select
-                                        value={editingTool.rate_category || 'A'}
-                                        onChange={(e) => setEditingTool({ ...editingTool, rate_category: e.target.value })}
-                                        className="select-input w-full text-base sm:text-sm"
-                                    >
-                                        <option value="A">Category A</option>
-                                        <option value="B">Category B</option>
-                                        <option value="C">Category C</option>
-                                        <option value="D">Category D</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                        Location
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={editingTool.location || ''}
-                                        onChange={(e) => setEditingTool({ ...editingTool, location: e.target.value })}
-                                        className="input-field text-base sm:text-sm"
-                                    />
-                                </div>
-                            </div>
 
-                            {/* Tool Responsible Selection (1 or 2 users) */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-blue-50/50 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-900/30">
-                                <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1 flex items-center gap-1">
-                                        <Icon className="fas fa-user-shield text-blue-600 text-xs" />
-                                        Primary Responsible
-                                    </label>
-                                    <select
-                                        value={editingTool.primary_responsible_id || ''}
-                                        onChange={(e) => setEditingTool({ ...editingTool, primary_responsible_id: e.target.value || null })}
-                                        className="select-input text-base sm:text-xs w-full"
-                                    >
-                                        <option value="">Default (Administrator)</option>
-                                        {availableUsers.map(u => (
-                                            <option key={u.id} value={u.id}>
-                                                {u.first_name} {u.last_name} ({u.access_level === 'admin' ? 'Admin' : u.job_title || 'User'})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1 flex items-center gap-1">
-                                        <Icon className="fas fa-user-plus text-blue-600 text-xs" />
-                                        Secondary Responsible
-                                    </label>
-                                    <select
-                                        value={editingTool.secondary_responsible_id || ''}
-                                        onChange={(e) => setEditingTool({ ...editingTool, secondary_responsible_id: e.target.value || null })}
-                                        className="select-input text-base sm:text-xs w-full"
-                                    >
-                                        <option value="">None</option>
-                                        {availableUsers.map(u => (
-                                            <option key={u.id} value={u.id}>
-                                                {u.first_name} {u.last_name} ({u.access_level === 'admin' ? 'Admin' : u.job_title || 'User'})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="relative flex items-center gap-2 min-h-[44px] cursor-pointer select-none">
-                                    <input
-                                        type="checkbox"
-                                        checked={editingTool.license_req}
-                                        onChange={(e) => setEditingTool({ ...editingTool, license_req: e.target.checked })}
-                                        className="w-4 h-4 rounded text-blue-600"
-                                    />
-                                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Require Operator License
-                                    </span>
-                                </label>
-                            </div>
-
-                            {/* Microsoft Bookings Two-Way Sync Configuration */}
-                            <div className="p-3 bg-indigo-50/60 dark:bg-indigo-900/15 rounded-lg border border-indigo-100 dark:border-indigo-900/40 space-y-3">
-                                <label className="relative flex items-center gap-2 min-h-[44px] cursor-pointer select-none">
-                                    <input
-                                        type="checkbox"
-                                        checked={Boolean(editingTool.ms_bookings_sync_enabled)}
-                                        onChange={(e) => setEditingTool({ ...editingTool, ms_bookings_sync_enabled: e.target.checked })}
-                                        className="w-4 h-4 rounded text-indigo-600"
-                                    />
-                                    <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                                        <Icon className="fas fa-sync-alt text-indigo-600 dark:text-indigo-400 text-xs" />
-                                        Enable Microsoft Bookings 2-Way Sync
-                                    </span>
-                                </label>
-                                {editingTool.ms_bookings_sync_enabled && (
-                                    <div className="space-y-2.5 pt-1">
+                        <form onSubmit={handleSaveEdit} className="flex flex-col flex-1 min-h-0">
+                            <div className="flex-1 overflow-y-auto modal-scroll custom-scroll p-4 sm:p-6 space-y-5">
+                                {/* Instrument Details */}
+                                <div className="space-y-3">
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                        Instrument Details
+                                    </h3>
+                                    <div>
+                                        <label htmlFor="edit-tool-name" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                            Equipment Name
+                                        </label>
+                                        <input
+                                            id="edit-tool-name"
+                                            type="text"
+                                            required
+                                            value={editingTool.name}
+                                            onChange={(e) => setEditingTool({ ...editingTool, name: e.target.value })}
+                                            className="input-field text-base sm:text-sm"
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                         <div>
-                                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                                Microsoft Bookings Page SMTP Address
+                                            <label htmlFor="edit-tool-category" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                                Category
                                             </label>
                                             <input
-                                                type="email"
+                                                id="edit-tool-category"
+                                                type="text"
                                                 required
-                                                placeholder="RaithSystem@university.edu"
-                                                value={editingTool.ms_bookings_email || ''}
-                                                onChange={(e) => setEditingTool({ ...editingTool, ms_bookings_email: e.target.value })}
+                                                value={editingTool.category}
+                                                onChange={(e) => setEditingTool({ ...editingTool, category: e.target.value })}
                                                 className="input-field text-base sm:text-sm"
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                                Default Service ID (Optional — Auto-Detected on First Booking)
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label htmlFor="edit-tool-rate" className="text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase flex items-center gap-1.5">
+                                                    <span>Rate</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setIsPricingModalOpen(true)}
+                                                        className="inline-flex items-center min-h-[24px] px-1 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer normal-case"
+                                                    >
+                                                        (guide)
+                                                    </button>
+                                                </label>
+                                                <RateCategoryBadge rate={editingTool.rate_category || 'A'} size="xs" />
+                                            </div>
+                                            <select
+                                                id="edit-tool-rate"
+                                                value={editingTool.rate_category || 'A'}
+                                                onChange={(e) => setEditingTool({ ...editingTool, rate_category: e.target.value })}
+                                                className="select-input w-full text-base sm:text-sm"
+                                            >
+                                                <option value="A">Category A</option>
+                                                <option value="B">Category B</option>
+                                                <option value="C">Category C</option>
+                                                <option value="D">Category D</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label htmlFor="edit-tool-location" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                                Location
                                             </label>
                                             <input
+                                                id="edit-tool-location"
                                                 type="text"
-                                                placeholder="Auto-populated from Microsoft Bookings or paste Service GUID"
-                                                value={editingTool.ms_bookings_service_id || ''}
-                                                onChange={(e) => setEditingTool({ ...editingTool, ms_bookings_service_id: e.target.value })}
-                                                className="input-field text-base sm:text-xs font-mono"
+                                                value={editingTool.location || ''}
+                                                onChange={(e) => setEditingTool({ ...editingTool, location: e.target.value })}
+                                                className="input-field text-base sm:text-sm"
                                             />
                                         </div>
                                     </div>
-                                )}
+                                </div>
+
+                                {/* Tool Responsibles */}
+                                <div className="space-y-2.5 p-3.5 bg-blue-50/50 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-900/30">
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300">
+                                        Tool Responsibles
+                                    </h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label htmlFor="edit-primary-resp" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1 flex items-center gap-1">
+                                                <Icon className="fas fa-user-shield text-blue-600 text-xs" />
+                                                Primary Responsible
+                                            </label>
+                                            <select
+                                                id="edit-primary-resp"
+                                                value={editingTool.primary_responsible_id || ''}
+                                                onChange={(e) => setEditingTool({ ...editingTool, primary_responsible_id: e.target.value || null })}
+                                                className="select-input text-base sm:text-xs w-full"
+                                            >
+                                                <option value="">Default (Administrator)</option>
+                                                {availableUsers.map(u => (
+                                                    <option key={u.id} value={u.id}>
+                                                        {u.first_name} {u.last_name} ({u.access_level === 'admin' ? 'Admin' : u.job_title || 'User'})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label htmlFor="edit-secondary-resp" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1 flex items-center gap-1">
+                                                <Icon className="fas fa-user-plus text-blue-600 text-xs" />
+                                                Secondary Responsible
+                                            </label>
+                                            <select
+                                                id="edit-secondary-resp"
+                                                value={editingTool.secondary_responsible_id || ''}
+                                                onChange={(e) => setEditingTool({ ...editingTool, secondary_responsible_id: e.target.value || null })}
+                                                className="select-input text-base sm:text-xs w-full"
+                                            >
+                                                <option value="">None</option>
+                                                {availableUsers.map(u => (
+                                                    <option key={u.id} value={u.id}>
+                                                        {u.first_name} {u.last_name} ({u.access_level === 'admin' ? 'Admin' : u.job_title || 'User'})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Access & Microsoft Bookings Sync */}
+                                <div className="space-y-3">
+                                    <label htmlFor="edit-license-req" className="relative flex items-center gap-2.5 min-h-[44px] cursor-pointer select-none">
+                                        <input
+                                            id="edit-license-req"
+                                            type="checkbox"
+                                            checked={Boolean(editingTool.license_req)}
+                                            onChange={(e) => setEditingTool({ ...editingTool, license_req: e.target.checked })}
+                                            className="w-5 h-5 sm:w-4 sm:h-4 rounded text-blue-600"
+                                        />
+                                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Require Operator License
+                                        </span>
+                                    </label>
+
+                                    <div className="p-3.5 bg-indigo-50/60 dark:bg-indigo-900/15 rounded-lg border border-indigo-100 dark:border-indigo-900/40 space-y-3">
+                                        <label htmlFor="edit-ms-sync" className="relative flex items-center gap-2.5 min-h-[44px] cursor-pointer select-none">
+                                            <input
+                                                id="edit-ms-sync"
+                                                type="checkbox"
+                                                checked={Boolean(editingTool.ms_bookings_sync_enabled)}
+                                                onChange={(e) => setEditingTool({ ...editingTool, ms_bookings_sync_enabled: e.target.checked })}
+                                                className="w-5 h-5 sm:w-4 sm:h-4 rounded text-indigo-600"
+                                            />
+                                            <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                                                <Icon className="fas fa-sync-alt text-indigo-600 dark:text-indigo-400 text-xs" />
+                                                Enable Microsoft Bookings 2-Way Sync
+                                            </span>
+                                        </label>
+                                        {editingTool.ms_bookings_sync_enabled && (
+                                            <div className="space-y-2.5 pt-1">
+                                                <div>
+                                                    <label htmlFor="edit-ms-email" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                                        Microsoft Bookings Page SMTP Address
+                                                    </label>
+                                                    <input
+                                                        id="edit-ms-email"
+                                                        type="email"
+                                                        required
+                                                        placeholder="RaithSystem@university.edu"
+                                                        value={editingTool.ms_bookings_email || ''}
+                                                        onChange={(e) => setEditingTool({ ...editingTool, ms_bookings_email: e.target.value })}
+                                                        className="input-field text-base sm:text-sm"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label htmlFor="edit-ms-service-id" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                                        Default Service ID (Optional — Auto-Detected on First Booking)
+                                                    </label>
+                                                    <input
+                                                        id="edit-ms-service-id"
+                                                        type="text"
+                                                        placeholder="Auto-populated from Microsoft Bookings or paste Service GUID"
+                                                        value={editingTool.ms_bookings_service_id || ''}
+                                                        onChange={(e) => setEditingTool({ ...editingTool, ms_bookings_service_id: e.target.value })}
+                                                        className="input-field text-base sm:text-xs font-mono"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Media & Description */}
+                                <div className="space-y-3">
+                                    <div>
+                                        <label htmlFor="edit-tool-image" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                            Image URL
+                                        </label>
+                                        <input
+                                            id="edit-tool-image"
+                                            type="text"
+                                            placeholder="https://example.com/photo.jpg"
+                                            value={editingTool.image_url || ''}
+                                            onChange={(e) => setEditingTool({ ...editingTool, image_url: e.target.value })}
+                                            className="input-field text-base sm:text-sm"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="edit-tool-desc" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                            Description &amp; Notes
+                                        </label>
+                                        <textarea
+                                            id="edit-tool-desc"
+                                            rows="3"
+                                            value={editingTool.description || ''}
+                                            onChange={(e) => setEditingTool({ ...editingTool, description: e.target.value })}
+                                            className="input-field text-base sm:text-sm"
+                                        ></textarea>
+                                    </div>
+                                </div>
                             </div>
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                    Image URL
-                                </label>
-                                <input
-                                    type="text"
-                                    placeholder="https://example.com/photo.jpg"
-                                    value={editingTool.image_url || ''}
-                                    onChange={(e) => setEditingTool({ ...editingTool, image_url: e.target.value })}
-                                    className="input-field text-base sm:text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                    Description & Notes
-                                </label>
-                                <textarea
-                                    rows="3"
-                                    value={editingTool.description || ''}
-                                    onChange={(e) => setEditingTool({ ...editingTool, description: e.target.value })}
-                                    className="input-field text-base sm:text-sm"
-                                ></textarea>
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2 border-t dark:border-gray-700">
+
+                            <div className="px-4 sm:px-6 py-3 border-t dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/50 flex justify-end gap-2 shrink-0">
                                 <button
                                     type="button"
                                     onClick={() => setEditingTool(null)}
+                                    disabled={isSavingEdit}
                                     className="btn btn-secondary btn-sm"
                                 >
                                     Cancel
@@ -861,28 +1262,46 @@ const InfrastructureManagement = ({
                     </div>
                 </div>
             )}
+
+            {/* Delete / Decommission Confirmation Modal */}
+            <ConfirmModal
+                isOpen={Boolean(toolToDelete)}
+                title="Remove Equipment?"
+                message={toolToDelete ? `Are you sure you want to remove "${toolToDelete.name}" (ID ${toolToDelete.id})? Active and future reservations for this tool will be affected.` : ''}
+                onConfirm={handleConfirmDeleteTool}
+                onCancel={() => {
+                    if (!deletingToolId) setToolToDelete(null);
+                }}
+                isLoading={Boolean(deletingToolId)}
+            />
+
             {/* Rate & Pricing Guide Modal */}
             <RatePricingModal
                 isOpen={isPricingModalOpen}
                 onClose={() => setIsPricingModalOpen(false)}
             />
 
-            {/* Microsoft Bookings Power Automate Setup Modal */}
+            {/* Microsoft Bookings Power Automate Setup Modal (Sticky Header + Sticky Footer) */}
             {isSyncGuideOpen && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 modal-backdrop">
+                <div
+                    className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 modal-backdrop"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) setIsSyncGuideOpen(false);
+                    }}
+                >
                     <div
                         ref={syncGuideDialogRef}
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="ms-sync-guide-title"
                         tabIndex={-1}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-3xl w-full p-4 sm:p-6 space-y-5 border dark:border-gray-700 max-h-[90dvh] overflow-y-auto modal-scroll"
+                        className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-3xl w-full border dark:border-gray-700 max-h-[90dvh] flex flex-col overflow-hidden"
                     >
-                        <div className="flex justify-between items-center gap-2 border-b dark:border-gray-700 pb-3">
-                            <h3 id="ms-sync-guide-title" className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 min-w-0">
+                        <div className="px-4 sm:px-6 py-3.5 border-b dark:border-gray-700 flex justify-between items-center gap-2 shrink-0">
+                            <h2 id="ms-sync-guide-title" className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 min-w-0">
                                 <Icon className="fas fa-sync-alt text-indigo-600 dark:text-indigo-400 shrink-0" />
-                                <span>Microsoft Bookings Power Automate Setup (Zero Admin Consent)</span>
-                            </h3>
+                                <span className="break-words">Microsoft Bookings Power Automate Setup (Zero Admin Consent)</span>
+                            </h2>
                             <button
                                 type="button"
                                 onClick={() => setIsSyncGuideOpen(false)}
@@ -893,58 +1312,59 @@ const InfrastructureManagement = ({
                             </button>
                         </div>
 
-                        <div className="p-3 bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
-                            <p className="font-semibold">No Entra ID App Registration or IT Tenant Admin approval needed.</p>
-                            <p>
-                                Create two Power Automate cloud flows under your personal M365 account (which already owns or has staff access to the instrument&apos;s Bookings page). Set <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">MS_BOOKINGS_SYNC_SECRET</code> via <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">supabase secrets set</code> and replace <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">YOUR_SYNC_SECRET</code> below.
-                            </p>
-                        </div>
-
-                        {syncedTools.length > 0 && (
-                            <div>
-                                <label htmlFor="sync-guide-tool-select" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
-                                    Preview Configuration for Synced Instrument
-                                </label>
-                                <select
-                                    id="sync-guide-tool-select"
-                                    value={activeGuideTool?.id || ''}
-                                    onChange={(e) => setSyncGuideToolId(e.target.value)}
-                                    className="select-input w-full"
-                                >
-                                    {syncedTools.map(t => (
-                                        <option key={t.id} value={t.id}>
-                                            {t.name} — {t.ms_bookings_email} {t.ms_bookings_service_id ? `(Service: ${t.ms_bookings_service_id})` : '(Service ID auto-detect pending)'}
-                                        </option>
-                                    ))}
-                                </select>
+                        <div className="flex-1 overflow-y-auto modal-scroll custom-scroll p-4 sm:p-6 space-y-5 min-w-0">
+                            <div className="p-3 bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
+                                <p className="font-semibold">No Entra ID App Registration or IT Tenant Admin approval needed.</p>
+                                <p>
+                                    Create two Power Automate cloud flows under your personal M365 account (which already owns or has staff access to the instrument&apos;s Bookings page). Set <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">MS_BOOKINGS_SYNC_SECRET</code> via <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">supabase secrets set</code> and replace <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">YOUR_SYNC_SECRET</code> below.
+                                </p>
                             </div>
-                        )}
 
-                        {/* Flow 1: Inbound */}
-                        <div className="space-y-2.5 border dark:border-gray-700 rounded-lg p-4">
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
-                                    Flow 1 (Inbound): Microsoft Bookings → MMI-LIMS
-                                </h4>
-                                <span className="text-[11px] bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 px-2 py-0.5 rounded font-semibold">
-                                    Standard Bookings Trigger
-                                </span>
-                            </div>
-                            <p className="text-xs text-gray-600 dark:text-gray-300">
-                                Trigger: <strong>Microsoft Bookings</strong> → <em>When an appointment is Created</em> (repeat for <em>Updated</em> and <em>Cancelled</em> with <code className="font-mono">event_type</code> set to <code className="font-mono">created</code>, <code className="font-mono">updated</code>, or <code className="font-mono">cancelled</code>).
-                            </p>
-                            <div className="space-y-1.5">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Option A: JSON POST Endpoint (HTTP / Office Script)</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => copySnippet('Inbound POST URL', `${syncEndpointUrl}?action=inbound`)}
-                                        className="btn btn-secondary btn-sm shrink-0"
+                            {syncedTools.length > 0 && (
+                                <div>
+                                    <label htmlFor="sync-guide-tool-select" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                                        Preview Configuration for Synced Instrument
+                                    </label>
+                                    <select
+                                        id="sync-guide-tool-select"
+                                        value={activeGuideTool?.id || ''}
+                                        onChange={(e) => setSyncGuideToolId(e.target.value)}
+                                        className="select-input w-full"
                                     >
-                                        Copy URL
-                                    </button>
+                                        {syncedTools.map(t => (
+                                            <option key={t.id} value={t.id}>
+                                                {t.name} — {t.ms_bookings_email} {t.ms_bookings_service_id ? `(Service: ${t.ms_bookings_service_id})` : '(Service ID auto-detect pending)'}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
-                                <pre className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded p-2.5 overflow-x-auto text-gray-800 dark:text-gray-200">{`POST ${syncEndpointUrl}?action=inbound
+                            )}
+
+                            {/* Flow 1: Inbound */}
+                            <div className="space-y-2.5 border dark:border-gray-700 rounded-lg p-4 min-w-0">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+                                        Flow 1 (Inbound): Microsoft Bookings → MMI-LIMS
+                                    </h3>
+                                    <span className="text-[11px] bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 px-2 py-0.5 rounded font-semibold">
+                                        Standard Bookings Trigger
+                                    </span>
+                                </div>
+                                <p className="text-xs text-gray-600 dark:text-gray-300">
+                                    Trigger: <strong>Microsoft Bookings</strong> → <em>When an appointment is Created</em> (repeat for <em>Updated</em> and <em>Cancelled</em> with <code className="font-mono">event_type</code> set to <code className="font-mono">created</code>, <code className="font-mono">updated</code>, or <code className="font-mono">cancelled</code>).
+                                </p>
+                                <div className="space-y-1.5 min-w-0">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Option A: JSON POST Endpoint (HTTP / Office Script)</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => copySnippet('Inbound POST URL', `${syncEndpointUrl}?action=inbound`)}
+                                            className="btn btn-secondary btn-sm shrink-0"
+                                        >
+                                            Copy URL
+                                        </button>
+                                    </div>
+                                    <pre className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded p-2.5 overflow-x-auto text-gray-800 dark:text-gray-200 max-w-full">{`POST ${syncEndpointUrl}?action=inbound
 Authorization: Bearer YOUR_SYNC_SECRET
 Content-Type: application/json
 
@@ -962,80 +1382,81 @@ Content-Type: application/json
   "customer_name": "@{triggerOutputs()?['body/CustomerName']}",
   "notes": "@{concat(triggerOutputs()?['body/CustomerNotes'], ' ', triggerOutputs()?['body/ServiceNotes'])}"
 }`}</pre>
-                            </div>
-                            <div className="space-y-1.5">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Option B: 100% Free Standard RSS Connector (GET)</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => copySnippet('Inbound RSS GET URL', `${syncEndpointUrl}?action=inbound&secret=YOUR_SYNC_SECRET&ms_bookings_email=${encodeURIComponent(guideBookingsEmail)}&event_type=created&external_id=@{triggerOutputs()?['body/Id']}&starts_at=@{triggerOutputs()?['body/StartTime']}&ends_at=@{triggerOutputs()?['body/EndTime']}&service_id=@{triggerOutputs()?['body/ServiceId']}&service_name=@{triggerOutputs()?['body/ServiceName']}&staff_email=@{first(triggerOutputs()?['body/StaffMembers'])?['EmailAddress']}&staff_id=@{first(triggerOutputs()?['body/StaffMembers'])?['Id']}&customer_email=@{triggerOutputs()?['body/CustomerEmail']}&customer_name=@{triggerOutputs()?['body/CustomerName']}&notes=@{triggerOutputs()?['body/ServiceNotes']}`)}
-                                        className="btn btn-secondary btn-sm shrink-0"
-                                    >
-                                        Copy URL
-                                    </button>
                                 </div>
-                                <p className="text-[11px] text-gray-600 dark:text-gray-400">
-                                    Use the free <strong>RSS → List all RSS feed items</strong> action with the copied URL (swap <code className="font-mono">event_type=created</code> for <code className="font-mono">updated</code> / <code className="font-mono">cancelled</code>).
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Flow 2: Outbound */}
-                        <div className="space-y-2.5 border dark:border-gray-700 rounded-lg p-4">
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
-                                    Flow 2 (Outbound): MMI-LIMS → Microsoft Bookings Native Appointment
-                                </h4>
-                                <span className="text-[11px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 rounded font-semibold">
-                                    Preauthorized Graph Connector
-                                </span>
-                            </div>
-                            <ol className="text-xs text-gray-600 dark:text-gray-300 list-decimal pl-4 space-y-1.5">
-                                <li>
-                                    <strong>Poll Outbox</strong> (every 1–5 min via <strong>RSS → When a feed item is published</strong> or <strong>Recurrence + RSS → List all RSS feed items</strong>):
-                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1.5">
-                                        <code className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
-                                            {`${syncEndpointUrl}?action=outbox&secret=YOUR_SYNC_SECRET`}
-                                        </code>
+                                <div className="space-y-1.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400 uppercase">Option B: 100% Free Standard RSS Connector (GET)</span>
                                         <button
                                             type="button"
-                                            onClick={() => copySnippet('Outbox RSS URL', `${syncEndpointUrl}?action=outbox&secret=YOUR_SYNC_SECRET`)}
-                                            className="btn btn-secondary btn-sm shrink-0 self-end sm:self-auto"
+                                            onClick={() => copySnippet('Inbound RSS GET URL', `${syncEndpointUrl}?action=inbound&secret=YOUR_SYNC_SECRET&ms_bookings_email=${encodeURIComponent(guideBookingsEmail)}&event_type=created&external_id=@{triggerOutputs()?['body/Id']}&starts_at=@{triggerOutputs()?['body/StartTime']}&ends_at=@{triggerOutputs()?['body/EndTime']}&service_id=@{triggerOutputs()?['body/ServiceId']}&service_name=@{triggerOutputs()?['body/ServiceName']}&staff_email=@{first(triggerOutputs()?['body/StaffMembers'])?['EmailAddress']}&staff_id=@{first(triggerOutputs()?['body/StaffMembers'])?['Id']}&customer_email=@{triggerOutputs()?['body/CustomerEmail']}&customer_name=@{triggerOutputs()?['body/CustomerName']}&notes=@{triggerOutputs()?['body/ServiceNotes']}`)}
+                                            className="btn btn-secondary btn-sm shrink-0"
                                         >
-                                            Copy
+                                            Copy URL
                                         </button>
                                     </div>
-                                    <span className="text-[11px] text-gray-500 dark:text-gray-400 block mt-0.5">
-                                        Parse the item&apos;s <code className="font-mono">summary</code>/<code className="font-mono">description</code> JSON using <strong>Data Operation → Parse JSON</strong>.
+                                    <p className="text-[11px] text-gray-600 dark:text-gray-400">
+                                        Use the free <strong>RSS → List all RSS feed items</strong> action with the copied URL (swap <code className="font-mono">event_type=created</code> for <code className="font-mono">updated</code> / <code className="font-mono">cancelled</code>).
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Flow 2: Outbound */}
+                            <div className="space-y-2.5 border dark:border-gray-700 rounded-lg p-4 min-w-0">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+                                        Flow 2 (Outbound): MMI-LIMS → Microsoft Bookings Native Appointment
+                                    </h3>
+                                    <span className="text-[11px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 px-2 py-0.5 rounded font-semibold">
+                                        Preauthorized Graph Connector
                                     </span>
-                                </li>
-                                <li>
-                                    <strong>Create / Update / Cancel inside Microsoft Bookings</strong> using <strong>HTTP with Microsoft Entra ID (preauthorized)</strong> (Base Resource URL &amp; Resource URI: <code className="font-mono break-all">https://graph.microsoft.com</code> — signs in with your own account, zero admin consent):
-                                    <ul className="list-disc pl-4 mt-1 space-y-0.5 text-[11px]">
-                                        <li><strong>Method:</strong> <code className="font-mono break-all">{`@{body('Parse_JSON')?['graph_method']}`}</code></li>
-                                        <li><strong>Url of the request:</strong> <code className="font-mono break-all">{`https://graph.microsoft.com@{body('Parse_JSON')?['graph_endpoint']}`}</code></li>
-                                        <li><strong>Body:</strong> <code className="font-mono break-all">{`@{body('Parse_JSON')?['graph_body']}`}</code></li>
-                                    </ul>
-                                </li>
-                                <li>
-                                    <strong>Acknowledge Job</strong> (via <strong>RSS → List all RSS feed items</strong> or HTTP POST) so MMI-LIMS saves the new Bookings Appointment ID:
-                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1.5">
-                                        <code className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
-                                            {`${syncEndpointUrl}?action=ack&secret=YOUR_SYNC_SECRET&job_id=@{body('Parse_JSON')?['job_id']}&external_id=@{body('Invoke_an_HTTP_request')?['id']}`}
-                                        </code>
-                                        <button
-                                            type="button"
-                                            onClick={() => copySnippet('Ack RSS URL', `${syncEndpointUrl}?action=ack&secret=YOUR_SYNC_SECRET&job_id=@{body('Parse_JSON')?['job_id']}&external_id=@{body('Invoke_an_HTTP_request')?['id']}`)}
-                                            className="btn btn-secondary btn-sm shrink-0 self-end sm:self-auto"
-                                        >
-                                            Copy
-                                        </button>
-                                    </div>
-                                </li>
-                            </ol>
+                                </div>
+                                <ol className="text-xs text-gray-600 dark:text-gray-300 list-decimal pl-4 space-y-1.5">
+                                    <li className="min-w-0">
+                                        <strong>Poll Outbox</strong> (every 1–5 min via <strong>RSS → When a feed item is published</strong> or <strong>Recurrence + RSS → List all RSS feed items</strong>):
+                                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1.5 min-w-0">
+                                            <code className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
+                                                {`${syncEndpointUrl}?action=outbox&secret=YOUR_SYNC_SECRET`}
+                                            </code>
+                                            <button
+                                                type="button"
+                                                onClick={() => copySnippet('Outbox RSS URL', `${syncEndpointUrl}?action=outbox&secret=YOUR_SYNC_SECRET`)}
+                                                className="btn btn-secondary btn-sm shrink-0 self-end sm:self-auto"
+                                            >
+                                                Copy
+                                            </button>
+                                        </div>
+                                        <span className="text-[11px] text-gray-500 dark:text-gray-400 block mt-0.5">
+                                            Parse the item&apos;s <code className="font-mono">summary</code>/<code className="font-mono">description</code> JSON using <strong>Data Operation → Parse JSON</strong>.
+                                        </span>
+                                    </li>
+                                    <li>
+                                        <strong>Create / Update / Cancel inside Microsoft Bookings</strong> using <strong>HTTP with Microsoft Entra ID (preauthorized)</strong> (Base Resource URL &amp; Resource URI: <code className="font-mono break-all">https://graph.microsoft.com</code> — signs in with your own account, zero admin consent):
+                                        <ul className="list-disc pl-4 mt-1 space-y-0.5 text-[11px]">
+                                            <li><strong>Method:</strong> <code className="font-mono break-all">{`@{body('Parse_JSON')?['graph_method']}`}</code></li>
+                                            <li><strong>Url of the request:</strong> <code className="font-mono break-all">{`https://graph.microsoft.com@{body('Parse_JSON')?['graph_endpoint']}`}</code></li>
+                                            <li><strong>Body:</strong> <code className="font-mono break-all">{`@{body('Parse_JSON')?['graph_body']}`}</code></li>
+                                        </ul>
+                                    </li>
+                                    <li className="min-w-0">
+                                        <strong>Acknowledge Job</strong> (via <strong>RSS → List all RSS feed items</strong> or HTTP POST) so MMI-LIMS saves the new Bookings Appointment ID:
+                                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1.5 min-w-0">
+                                            <code className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
+                                                {`${syncEndpointUrl}?action=ack&secret=YOUR_SYNC_SECRET&job_id=@{body('Parse_JSON')?['job_id']}&external_id=@{body('Invoke_an_HTTP_request')?['id']}`}
+                                            </code>
+                                            <button
+                                                type="button"
+                                                onClick={() => copySnippet('Ack RSS URL', `${syncEndpointUrl}?action=ack&secret=YOUR_SYNC_SECRET&job_id=@{body('Parse_JSON')?['job_id']}&external_id=@{body('Invoke_an_HTTP_request')?['id']}`)}
+                                                className="btn btn-secondary btn-sm shrink-0 self-end sm:self-auto"
+                                            >
+                                                Copy
+                                            </button>
+                                        </div>
+                                    </li>
+                                </ol>
+                            </div>
                         </div>
 
-                        <div className="flex justify-end pt-2 border-t dark:border-gray-700">
+                        <div className="px-4 sm:px-6 py-3 border-t dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/50 flex justify-end shrink-0">
                             <button
                                 type="button"
                                 onClick={() => setIsSyncGuideOpen(false)}

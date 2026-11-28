@@ -24,6 +24,7 @@ import { useTheme } from '../context/useTheme';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 
 // Code split admin-heavy components (P4)
+const AdminBookingsView = lazy(() => import('./AdminBookingsView'));
 const UserManagement = lazy(() => import('./UserManagement'));
 const BookingModal = lazy(() => import('./BookingModal'));
 const InfrastructureManagement = lazy(() => import('./InfrastructureManagement'));
@@ -140,6 +141,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
     const [filterEndDate, setFilterEndDate] = useState(() => new URLSearchParams(window.location.search).get('to') || '');
     const [filterUserName, setFilterUserName] = useState(() => new URLSearchParams(window.location.search).get('user') || '');
     const [filterToolId, setFilterToolId] = useState(() => new URLSearchParams(window.location.search).get('tool') || '');
+    const [filterStatus, setFilterStatus] = useState(() => new URLSearchParams(window.location.search).get('status') || 'all');
     const [debouncedUserName, setDebouncedUserName] = useState(filterUserName);
     const [adminPage, setAdminPage] = useState(0);
     const [adminTotal, setAdminTotal] = useState(0);
@@ -282,6 +284,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
             setFilterEndDate(params.get('to') || '');
             setFilterUserName(params.get('user') || '');
             setFilterToolId(params.get('tool') || '');
+            setFilterStatus(params.get('status') || 'all');
         };
         window.addEventListener('popstate', syncFromUrl);
         return () => window.removeEventListener('popstate', syncFromUrl);
@@ -289,12 +292,19 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
-        for (const [key, value] of Object.entries({ view: activeTab, from: filterStartDate, to: filterEndDate, user: filterUserName, tool: filterToolId })) {
+        for (const [key, value] of Object.entries({
+            view: activeTab,
+            from: filterStartDate,
+            to: filterEndDate,
+            user: filterUserName,
+            tool: filterToolId,
+            status: filterStatus === 'all' ? '' : filterStatus
+        })) {
             if (value) params.set(key, value);
             else params.delete(key);
         }
         window.history.replaceState(null, '', `${window.location.pathname}?${params}${window.location.hash}`);
-    }, [activeTab, filterStartDate, filterEndDate, filterUserName, filterToolId]);
+    }, [activeTab, filterStartDate, filterEndDate, filterUserName, filterToolId, filterStatus]);
 
     // User's personal bookings (Fixes R5)
     const myBookings = userBookings;
@@ -349,12 +359,23 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
         return pendingRequests.length + pendingBookings.length;
     }, [pendingRequests, pendingBookings]);
     const clearAdminFilters = () => {
-        setFilterStartDate(''); setFilterEndDate(''); setFilterUserName(''); setFilterToolId('');
+        setFilterStartDate(''); setFilterEndDate(''); setFilterUserName(''); setFilterToolId(''); setFilterStatus('all');
     };
-    const setDateShortcut = (daysBack) => {
+    const applyAdminDatePreset = (preset) => {
         const today = getVilniusNow().dateStr;
-        setFilterStartDate(formatLocalDate(addDays(today, -daysBack)));
-        setFilterEndDate(today);
+        if (preset === 'today') {
+            setFilterStartDate(today);
+            setFilterEndDate(today);
+        } else if (preset === 'upcoming_7') {
+            setFilterStartDate(today);
+            setFilterEndDate(formatLocalDate(addDays(today, 6)));
+        } else if (preset === 'past_7') {
+            setFilterStartDate(formatLocalDate(addDays(today, -6)));
+            setFilterEndDate(today);
+        } else if (preset === 'past_30') {
+            setFilterStartDate(formatLocalDate(addDays(today, -29)));
+            setFilterEndDate(today);
+        }
     };
 
     // Server-side filtered query for Admin "All Bookings" tab (Fixes R5)
@@ -373,6 +394,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 if (filterEndDate) query = query.lte('date', filterEndDate);
                 if (debouncedUserName.trim()) query = query.ilike('user_name', `%${debouncedUserName.trim()}%`);
                 if (filterToolId) query = query.eq('tool_id', filterToolId);
+                if (filterStatus && filterStatus !== 'all') query = query.eq('status', filterStatus);
                 const { data, error, count } = await query.range(offset, offset + 199 - rows.length);
                 if (error) throw error;
                 total = count || 0;
@@ -396,7 +418,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
         } finally {
             if (request === adminQuerySeqRef.current) setLoadingAdminBookings(false);
         }
-    }, [profile?.access_level, filterStartDate, filterEndDate, debouncedUserName, filterToolId, adminPage, showToast]);
+    }, [profile?.access_level, filterStartDate, filterEndDate, debouncedUserName, filterToolId, filterStatus, adminPage, showToast]);
 
     useEffect(() => {
         if (activeTab === 'all_bookings' && profile?.access_level === 'admin') {
@@ -404,7 +426,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
         }
     }, [activeTab, profile?.access_level, fetchAdminBookings]);
 
-    useEffect(() => { setAdminPage(0); }, [filterStartDate, filterEndDate, debouncedUserName, filterToolId]);
+    useEffect(() => { setAdminPage(0); }, [filterStartDate, filterEndDate, debouncedUserName, filterToolId, filterStatus]);
 
     // Explicit mutation results for booking creation (L5, R6)
     const handleBookTool = async (bookingData) => {
@@ -1198,96 +1220,34 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
 
                     {/* TAB: ALL BOOKINGS (ADMIN ONLY - Fixes R5) */}
                     {activeTab === 'all_bookings' && profile?.access_level === 'admin' && (
-                        <div>
-                            <div className="flex justify-between items-center mb-4">
-                                <h3 className="font-bold text-gray-800 dark:text-gray-200">All Bookings List</h3>
-                                <button
-                                    onClick={fetchAdminBookings}
-                                    className="btn btn-sm btn-ghost flex items-center gap-1 text-sm"
-                                    title="Refresh bookings"
-                                >
-                                    <Icon className={`fas fa-sync-alt ${loadingAdminBookings ? 'fa-spin' : ''}`} /> Refresh
-                                </button>
-                            </div>
-
-                            <div className="bg-white dark:bg-gray-800 p-4 rounded-lg shadow-sm border dark:border-gray-700 mb-4 grid grid-cols-1 md:grid-cols-4 gap-4 transition-colors">
-                                <div className="md:col-span-4 flex flex-wrap gap-2 text-sm">
-                                    <button onClick={() => setDateShortcut(0)} className="min-h-[44px] sm:min-h-[32px] px-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 font-medium cursor-pointer">Today</button>
-                                    <button onClick={() => setDateShortcut(6)} className="min-h-[44px] sm:min-h-[32px] px-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 font-medium cursor-pointer">Past week</button>
-                                    <button onClick={clearAdminFilters} className="min-h-[44px] sm:min-h-[32px] px-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 font-medium cursor-pointer">Clear filters</button>
-                                </div>
-                                <div>
-                                    <label htmlFor="filter-start-date" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Start Date</label>
-                                    <input
-                                        id="filter-start-date"
-                                        type="date"
-                                        className="input-field"
-                                        value={filterStartDate}
-                                        onChange={(e) => setFilterStartDate(e.target.value)}
-                                    />
-                                </div>
-                                <div>
-                                    <label htmlFor="filter-end-date" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">End Date</label>
-                                    <input
-                                        id="filter-end-date"
-                                        type="date"
-                                        className="input-field"
-                                        value={filterEndDate}
-                                        onChange={(e) => setFilterEndDate(e.target.value)}
-                                    />
-                                </div>
-                                <div>
-                                    <label htmlFor="filter-user" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">User Name</label>
-                                    <input
-                                        id="filter-user"
-                                        type="text"
-                                        className="input-field"
-                                        placeholder="Filter by user..."
-                                        value={filterUserName}
-                                        onChange={(e) => setFilterUserName(e.target.value)}
-                                    />
-                                </div>
-                                <div>
-                                    <label htmlFor="filter-tool" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tool</label>
-                                    <select
-                                        id="filter-tool"
-                                        className="select-input w-full"
-                                        value={filterToolId}
-                                        onChange={(e) => setFilterToolId(e.target.value)}
-                                    >
-                                        <option value="">All Tools</option>
-                                        {tools.map(t => (
-                                            <option key={t.id} value={t.id}>{t.name}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className="card p-4">
-                                {adminError && <p role="alert" className="mb-3 text-sm text-red-700 dark:text-red-300">Could not refresh this list: {adminError} <button onClick={fetchAdminBookings} className="underline">Retry</button></p>}
-                                {loadingAdminBookings ? (
-                                    <div className="py-8 flex justify-center"><LoadingSpinner /></div>
-                                ) : (
-                                    <BookingList
-                                        bookings={adminBookings}
-                                        allBookings={allCalendarBookings}
-                                        onCancel={initiateCancel}
-                                        onUpdate={handleUpdateBooking}
-                                        onEdit={handleBookingClick}
-                                        isAdminView={true}
-                                        isFiltered={Boolean(filterStartDate || filterEndDate || filterUserName || filterToolId)}
-                                        onClearFilters={clearAdminFilters}
-                                    />
-                                )}
-                                <div className="flex flex-wrap items-center justify-between gap-3 mt-4 text-sm text-gray-700 dark:text-gray-300">
-                                    <span>{adminTotal ? `${adminPage * 200 + 1}–${Math.min((adminPage + 1) * 200, adminTotal)} of ${adminTotal}` : '0 bookings'}</span>
-                                    <div className="flex gap-2">
-                                        <button disabled={adminPage === 0 || loadingAdminBookings} onClick={() => setAdminPage(p => p - 1)} className="btn btn-secondary btn-sm">Previous</button>
-                                        <button disabled={(adminPage + 1) * 200 >= adminTotal || loadingAdminBookings} onClick={() => setAdminPage(p => p + 1)} className="btn btn-secondary btn-sm">Next</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <Suspense fallback={<div className="p-8 text-center"><LoadingSpinner /></div>}>
+                            <AdminBookingsView
+                                bookings={adminBookings}
+                                totalCount={adminTotal}
+                                loading={loadingAdminBookings}
+                                error={adminError}
+                                tools={tools}
+                                filterStartDate={filterStartDate}
+                                setFilterStartDate={setFilterStartDate}
+                                filterEndDate={filterEndDate}
+                                setFilterEndDate={setFilterEndDate}
+                                filterUserName={filterUserName}
+                                setFilterUserName={setFilterUserName}
+                                filterToolId={filterToolId}
+                                setFilterToolId={setFilterToolId}
+                                filterStatus={filterStatus}
+                                setFilterStatus={setFilterStatus}
+                                page={adminPage}
+                                setPage={setAdminPage}
+                                onRefresh={fetchAdminBookings}
+                                onEdit={handleBookingClick}
+                                onCancel={initiateCancel}
+                                onConfirmApproval={handleConfirmBookingApproval}
+                                onRejectApproval={handleRejectBookingApproval}
+                                onClearFilters={clearAdminFilters}
+                                onApplyDatePreset={applyAdminDatePreset}
+                            />
+                        </Suspense>
                     )}
 
                     {/* TAB: USERS (ADMIN ONLY - Lazy Loaded) */}
