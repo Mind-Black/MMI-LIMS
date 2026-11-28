@@ -220,6 +220,48 @@ test('404 fallback preserves auth confirmation hash and expired link displays an
  await page.getByRole('button',{name:'Dismiss error'}).click();
  await expect(page.getByRole('alert')).toHaveCount(0);
 });
+test('Equipment List page keeps a single scroll container without document overflow past the viewport', async ({ page }) => {
+    const tools = Array.from({ length: 20 }, (_, i) => ({
+        id: i + 1,
+        name: `Equipment Tool ${i + 1}`,
+        category: ['Metrology', 'Characterization', 'Lithography', 'Etching'][i % 4],
+        rate_category: ['A', 'B', 'C', 'D'][i % 4],
+        location: 'Cleanroom A',
+        status: 'up',
+        license_req: i % 2 === 0,
+    }));
+
+    await session(page, true, { role: 'admin', tools });
+
+    for (const vp of [{ width: 1280, height: 800 }, { width: 1024, height: 768 }]) {
+        await page.setViewportSize(vp);
+        await page.goto('./?view=tools');
+        const toolBtn = page.getByRole('button', { name: 'Equipment Tool 20 details' });
+        await expect(toolBtn).toBeVisible();
+        await toolBtn.click();
+
+        const metrics = await page.evaluate(() => {
+            const doc = document.documentElement;
+            const main = document.querySelector('main');
+            return {
+                docScrollH: doc.scrollHeight,
+                innerH: window.innerHeight,
+                docScrollW: doc.scrollWidth,
+                innerW: window.innerWidth,
+                mainScrollH: main.scrollHeight,
+                mainClientH: main.clientHeight,
+                mainScrollW: main.scrollWidth,
+                mainClientW: main.clientWidth,
+            };
+        });
+
+        expect(metrics.docScrollH).toBeLessThanOrEqual(metrics.innerH);
+        expect(metrics.docScrollW).toBeLessThanOrEqual(metrics.innerW);
+        expect(metrics.mainScrollH).toBeGreaterThan(metrics.mainClientH);
+        expect(metrics.mainScrollW).toBeLessThanOrEqual(metrics.mainClientW);
+    }
+});
+
 test('admin can promote and demote other approved users with confirmation, but cannot alter self, super-admin, or unapproved users',async({page})=>{
  const member={id:'22222222-2222-2222-2222-222222222222',first_name:'Lab',last_name:'Member',email:'member@example.com',access_level:'user',is_approved:true,is_super_admin:false,licenses:{},projects:[]};
  const pending={id:'33333333-3333-3333-3333-333333333333',first_name:'Pending',last_name:'User',email:'pending@example.com',access_level:'user',is_approved:false,is_super_admin:false,licenses:{},projects:[]};

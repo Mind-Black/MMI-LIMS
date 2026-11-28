@@ -398,7 +398,7 @@ const ToolTable = ({
     const isAdmin = profile?.access_level === 'admin';
 
     return (
-        <div className="card mb-8">
+        <div className="card mb-8 overflow-hidden">
             <div className="card-header font-bold text-gray-700 dark:text-gray-200 flex justify-between items-center">
                 <span>{title} ({toolsList.length})</span>
             </div>
@@ -578,7 +578,8 @@ const ToolTable = ({
 
             {/* Desktop Table View (Visible when viewMode === 'table') */}
             {viewMode === 'table' && (
-                <table className="hidden lg:table w-full text-left border-collapse">
+                <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
+                <table className="w-full text-left border-collapse">
                     <thead className="bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 transition-colors">
                         <tr>
                             <th className="p-3 font-semibold text-gray-600 dark:text-gray-300">ID</th>
@@ -609,7 +610,7 @@ const ToolTable = ({
                                                     type="button"
                                                     onClick={() => onToggleExpand(tool.id)}
                                                     aria-expanded={expandedToolId === tool.id}
-                                                    className="font-bold text-left text-gray-800 dark:text-gray-200 hover:underline cursor-pointer"
+                                                    className="relative font-bold text-left text-gray-800 dark:text-gray-200 hover:underline cursor-pointer"
                                                 >
                                                     {tool.name} <span className="sr-only">details</span>
                                                 </button>
@@ -779,6 +780,7 @@ const ToolTable = ({
                         })}
                     </tbody>
                 </table>
+                </div>
             )}
 
             {toolsList.length === 0 && (
