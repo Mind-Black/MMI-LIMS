@@ -84,7 +84,8 @@ const InventoryItemModalContent = ({
     const [formData, setFormData] = useState(() => ({
         name: item?.name || '',
         major_category: initialCategory,
-        subcategory: item?.subcategory || '',
+        subcategory: item?.subcategory || (SUBCATEGORY_SUGGESTIONS[initialCategory]?.[0] ?? 'General'),
+        customSubcategory: '',
         unit: item?.unit || defaultUnitForCategory(initialCategory),
         min_stock_threshold: item?.min_stock_threshold ?? 0,
         supplier: item?.supplier || '',
@@ -109,10 +110,18 @@ const InventoryItemModalContent = ({
 
     const isWafer = formData.major_category === 'wafer_inventory';
 
-    const subcategorySuggestions = useMemo(
-        () => SUBCATEGORY_SUGGESTIONS[formData.major_category] || [],
-        [formData.major_category]
-    );
+    const subcategoryOptions = useMemo(() => {
+        const base = SUBCATEGORY_SUGGESTIONS[formData.major_category] || ['General'];
+        const list = [...base];
+        if (
+            formData.subcategory &&
+            formData.subcategory !== '__custom__' &&
+            !list.includes(formData.subcategory)
+        ) {
+            list.unshift(formData.subcategory);
+        }
+        return list;
+    }, [formData.major_category, formData.subcategory]);
 
     const handleFieldChange = (field, value) => {
         setFormData((prev) => ({ ...prev, [field]: value }));
@@ -122,15 +131,23 @@ const InventoryItemModalContent = ({
     };
 
     const handleCategoryChange = (nextCat) => {
-        setFormData((prev) => ({
-            ...prev,
-            major_category: nextCat,
-            unit: unitManuallyChanged ? prev.unit : defaultUnitForCategory(nextCat),
-            storage_condition:
-                nextCat === 'wafer_inventory'
-                    ? 'cleanroom_shelf'
-                    : prev.storage_condition || 'room_temp'
-        }));
+        const nextSuggestions = SUBCATEGORY_SUGGESTIONS[nextCat] || ['General'];
+        setFormData((prev) => {
+            let nextSubcategory = prev.subcategory;
+            if (prev.subcategory !== '__custom__' && !nextSuggestions.includes(prev.subcategory)) {
+                nextSubcategory = nextSuggestions[0] || 'General';
+            }
+            return {
+                ...prev,
+                major_category: nextCat,
+                subcategory: nextSubcategory,
+                unit: unitManuallyChanged ? prev.unit : defaultUnitForCategory(nextCat),
+                storage_condition:
+                    nextCat === 'wafer_inventory'
+                        ? 'cleanroom_shelf'
+                        : prev.storage_condition || 'room_temp'
+            };
+        });
     };
 
     const handleSpecChange = (field, value) => {
@@ -153,6 +170,9 @@ const InventoryItemModalContent = ({
         const nextErrors = {};
         if (!formData.name.trim()) {
             nextErrors.name = 'Item name is required.';
+        }
+        if (formData.subcategory === '__custom__' && !formData.customSubcategory.trim()) {
+            nextErrors.subcategory = 'Please enter a subcategory name.';
         }
         const minThreshold = Number(formData.min_stock_threshold);
         if (formData.min_stock_threshold !== '' && (!Number.isFinite(minThreshold) || minThreshold < 0)) {
@@ -203,10 +223,15 @@ const InventoryItemModalContent = ({
                 };
             }
 
+            const resolvedSubcategory =
+                formData.subcategory === '__custom__'
+                    ? formData.customSubcategory.trim()
+                    : formData.subcategory.trim();
+
             const payload = {
                 name: formData.name.trim(),
                 major_category: formData.major_category,
-                subcategory: formData.subcategory.trim() || 'General',
+                subcategory: resolvedSubcategory || 'General',
                 unit: formData.unit,
                 min_stock_threshold: minThreshold,
                 supplier: formData.supplier.trim() || null,
@@ -338,20 +363,38 @@ const InventoryItemModalContent = ({
                             <label htmlFor="item-subcategory" className="label">
                                 Subcategory
                             </label>
-                            <input
+                            <select
                                 id="item-subcategory"
-                                type="text"
-                                list="inventory-subcategory-list"
                                 value={formData.subcategory}
-                                onChange={(e) => handleFieldChange('subcategory', e.target.value)}
-                                placeholder={subcategorySuggestions[0] || 'General'}
-                                className="input-field"
-                            />
-                            <datalist id="inventory-subcategory-list">
-                                {subcategorySuggestions.map((sub) => (
-                                    <option key={sub} value={sub} />
+                                onChange={(e) => {
+                                    handleFieldChange('subcategory', e.target.value);
+                                    if (e.target.value !== '__custom__' && formData.customSubcategory) {
+                                        handleFieldChange('customSubcategory', '');
+                                    }
+                                }}
+                                className={`select-input w-full ${errors.subcategory ? 'border-red-500' : ''}`}
+                            >
+                                {subcategoryOptions.map((sub) => (
+                                    <option key={sub} value={sub}>
+                                        {sub}
+                                    </option>
                                 ))}
-                            </datalist>
+                                <option value="__custom__">+ Enter Custom Subcategory...</option>
+                            </select>
+                            {formData.subcategory === '__custom__' && (
+                                <input
+                                    type="text"
+                                    aria-label="Custom subcategory name"
+                                    placeholder="New subcategory name"
+                                    value={formData.customSubcategory}
+                                    onChange={(e) => handleFieldChange('customSubcategory', e.target.value)}
+                                    className={`input-field mt-2 ${errors.subcategory ? 'border-red-500' : ''}`}
+                                    autoFocus
+                                />
+                            )}
+                            {errors.subcategory && (
+                                <p className="text-xs text-red-500 mt-1">{errors.subcategory}</p>
+                            )}
                         </div>
 
                         <div>
