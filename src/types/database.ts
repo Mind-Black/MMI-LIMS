@@ -49,6 +49,86 @@ export interface email_logs {
  booking_id: number | null;
  created_at: string;
 }
+export interface inventory_items {
+ id: number;
+ name: string;
+ major_category: string;
+ subcategory: string;
+ description: string | null;
+ unit: string;
+ default_container_size: number | null;
+ min_stock_threshold: number;
+ cas_number: string | null;
+ ghs_hazards: string[];
+ storage_condition: string;
+ sds_url: string | null;
+ product_url: string | null;
+ supplier: string | null;
+ requires_approval: boolean;
+ is_returnable: boolean;
+ specs: Json;
+ primary_responsible_id: string | null;
+ secondary_responsible_id: string | null;
+ is_archived: boolean;
+ created_at: string;
+ updated_at: string;
+}
+export interface inventory_lots {
+ id: number;
+ item_id: number;
+ lot_number: string | null;
+ box_code: string | null;
+ part_number: string | null;
+ status: string;
+ quantity_remaining: number;
+ quantity_initial: number | null;
+ reserve_quantity: number;
+ storage_location: string | null;
+ funding_project: string | null;
+ owner_label: string | null;
+ purchased_at: string | null;
+ opened_at: string | null;
+ expires_at: string | null;
+ checked_out_by: string | null;
+ checked_out_at: string | null;
+ checked_out_project: string | null;
+ expected_return_date: string | null;
+ lot_specs: Json;
+ notes: string | null;
+ created_at: string;
+ updated_at: string;
+}
+export interface inventory_requests {
+ id: number;
+ item_id: number;
+ lot_id: number | null;
+ user_id: string;
+ request_type: string;
+ requested_quantity: number;
+ project: string;
+ expected_return_date: string | null;
+ notes: string | null;
+ status: string;
+ reviewed_by: string | null;
+ reviewed_at: string | null;
+ review_notes: string | null;
+ created_at: string;
+}
+export interface inventory_transactions {
+ id: number;
+ item_id: number;
+ lot_id: number;
+ action: string;
+ quantity_delta: number;
+ balance_after: number;
+ unit: string;
+ user_id: string | null;
+ performed_by: string | null;
+ project: string;
+ booking_id: number | null;
+ notes: string | null;
+ created_at: string;
+}
 export interface legacy_license_references {
  user_id: string;
  tool_key: string;
@@ -157,10 +237,16 @@ export interface user_invitations {
 }
 export interface RpcArgs {
  cancel_booking_group: {p_ids: number[]; p_notify_users: boolean};
+ checkout_inventory_lot: {p_lot_id: number; p_project: string; p_expected_return_date: string; p_notes: string};
  create_bookings: {p_ranges: Json};
  edit_profile_assignment: {p_user_id: string; p_kind: string; p_value: string; p_add: boolean};
  get_invitation_by_token: {p_token_hash: string};
+ restock_inventory_lot: {p_lot_id: number; p_quantity_delta: number; p_reserve_delta: number; p_notes: string};
+ return_inventory_lot: {p_lot_id: number; p_quantity_remaining: number; p_mark_depleted: boolean; p_notes: string};
+ review_inventory_request: {p_request_id: number; p_approve: boolean; p_review_notes: string};
  revoke_user_invitation: {p_invitation_id: string};
  set_user_access_level: {p_user_id: string; p_access_level: string};
+ submit_inventory_request: {p_item_id: number; p_lot_id: number; p_request_type: string; p_quantity: number; p_project: string; p_expected_return_date: string; p_notes: string};
  update_booking_group: {p_old_ids: number[]; p_date: string; p_start_time: string; p_end_time: string; p_project: string};
+ withdraw_inventory_lot: {p_lot_id: number; p_quantity: number; p_project: string; p_booking_id: number; p_notes: string; p_from_reserve: boolean};
 }

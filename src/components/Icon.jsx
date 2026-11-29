@@ -9,7 +9,10 @@ import {
     CalendarCheck, CalendarPlus, Folder, Check, MailPlus, Info, Send,
     Phone, DoorOpen, Bell, Zap, History, Search, Filter, SlidersHorizontal,
     MapPin, Shield, Briefcase, ChevronDown, ChevronUp, ArrowUpDown,
-    ArrowUp, ArrowDown, Ban, CheckCheck, Layers, LayoutGrid, Contact, Table
+    ArrowUp, ArrowDown, Ban, CheckCheck, Layers, LayoutGrid, Contact, Table,
+    FlaskConical, Sparkles, Boxes, Disc, Package, PackagePlus, PackageMinus,
+    RotateCcw, Flame, Skull, ShieldAlert, Thermometer, FileText, ClipboardList,
+    ExternalLink, CircleCheckBig, Box, AlertOctagon
 } from 'lucide-react';
 
 const icons = {
@@ -87,7 +90,25 @@ const icons = {
     'fa-list': List,
     'fa-th-large': LayoutGrid,
     'fa-id-badge': Contact,
-    'fa-table': Table
+    'fa-table': Table,
+    'fa-flask': FlaskConical,
+    'fa-sparkles': Sparkles,
+    'fa-boxes': Boxes,
+    'fa-disc': Disc,
+    'fa-package': Package,
+    'fa-package-plus': PackagePlus,
+    'fa-package-minus': PackageMinus,
+    'fa-undo': RotateCcw,
+    'fa-flame': Flame,
+    'fa-skull': Skull,
+    'fa-shield-alert': ShieldAlert,
+    'fa-thermometer': Thermometer,
+    'fa-file-alt': FileText,
+    'fa-clipboard-list': ClipboardList,
+    'fa-external-link-alt': ExternalLink,
+    'fa-check-circle-big': CircleCheckBig,
+    'fa-box': Box,
+    'fa-alert-octagon': AlertOctagon
 };
 
 const Icon = ({ className = '', ...props }) => {

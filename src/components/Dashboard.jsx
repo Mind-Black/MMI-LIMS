@@ -31,6 +31,7 @@ const InfrastructureManagement = lazy(() => import('./InfrastructureManagement')
 const AddInfrastructureModal = lazy(() => import('./AddInfrastructureModal'));
 const ApplyTrainingModal = lazy(() => import('./ApplyTrainingModal'));
 const TutorialModal = lazy(() => import('./TutorialModal'));
+const InventoryManagement = lazy(() => import('./InventoryManagement'));
 const TUTORIAL_SEEN_KEY = 'mmi_tutorial_seen';
 const BOOKING_FIELDS = 'id, tool_id, tool_name, user_id, user_name, project, date, time, end_time, starts_at, ends_at, created_at, status, confirmed_by, confirmed_at';
 const PAGE_SIZE = 500;
@@ -59,7 +60,7 @@ async function computeSha256(message) {
 const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
     const [activeTab, setActiveTab] = useState(() => {
         const view = new URLSearchParams(window.location.search).get('view');
-        return ['dashboard', 'tools', ...(profile?.access_level === 'admin' ? ['all_bookings', 'users', 'infrastructure'] : [])].includes(view) ? view : 'dashboard';
+        return ['dashboard', 'tools', 'inventory', ...(profile?.access_level === 'admin' ? ['all_bookings', 'users', 'infrastructure'] : [])].includes(view) ? view : 'dashboard';
     });
     const [tools, setTools] = useState([]);
     const [bookings, setBookings] = useState([]);
@@ -279,7 +280,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
         const syncFromUrl = () => {
             const params = new URLSearchParams(window.location.search);
             const view = params.get('view');
-            setActiveTab(['dashboard', 'tools', ...(profile?.access_level === 'admin' ? ['all_bookings', 'users', 'infrastructure'] : [])].includes(view) ? view : 'dashboard');
+            setActiveTab(['dashboard', 'tools', 'inventory', ...(profile?.access_level === 'admin' ? ['all_bookings', 'users', 'infrastructure'] : [])].includes(view) ? view : 'dashboard');
             setFilterStartDate(params.get('from') || '');
             setFilterEndDate(params.get('to') || '');
             setFilterUserName(params.get('user') || '');
@@ -842,6 +843,14 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                         {!isSidebarCollapsed && <span>Equipment List</span>}
                     </button>
                     <button
+                        onClick={() => handleNavigation('inventory')}
+                        title="Lab Inventory"
+                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition ${activeTab === 'inventory' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60'}`}
+                    >
+                        <Icon className="fas fa-flask text-base text-center shrink-0" />
+                        {!isSidebarCollapsed && <span>Inventory</span>}
+                    </button>
+                    <button
                         onClick={() => { setIsPricingModalOpen(true); setIsSidebarOpen(false); }}
                         title="Equipment Rates & Access Modes"
                         className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60 cursor-pointer`}
@@ -1218,6 +1227,16 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                         />
                     )}
 
+                    {/* TAB: INVENTORY (Lazy Loaded) */}
+                    {activeTab === 'inventory' && (
+                        <Suspense fallback={<div className="p-8 text-center"><LoadingSpinner /></div>}>
+                            <InventoryManagement
+                                user={user}
+                                profile={profile}
+                            />
+                        </Suspense>
+                    )}
+
                     {/* TAB: ALL BOOKINGS (ADMIN ONLY - Fixes R5) */}
                     {activeTab === 'all_bookings' && profile?.access_level === 'admin' && (
                         <Suspense fallback={<div className="p-8 text-center"><LoadingSpinner /></div>}>
@@ -1505,6 +1524,16 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                     <Icon className="fas fa-microscope text-lg mb-0.5" />
                     <span className="truncate max-w-full">Equipment</span>
                 </button>
+                {profile?.access_level !== 'admin' ? (
+                    <button
+                        onClick={() => handleNavigation('inventory')}
+                        aria-current={activeTab === 'inventory' ? 'page' : undefined}
+                        className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 ${activeTab === 'inventory' ? 'border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 font-bold' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+                    >
+                        <Icon className="fas fa-flask text-lg mb-0.5" />
+                        <span className="truncate max-w-full">Inventory</span>
+                    </button>
+                ) : null}
                 {profile?.access_level === 'admin' ? (
                     <button
                         onClick={() => handleNavigation('all_bookings')}
