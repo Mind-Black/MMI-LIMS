@@ -313,6 +313,37 @@ const StorageLocationsList = ({ lots = [] }) => {
     );
 };
 
+const ItemNotesSummary = ({ item }) => {
+    const description = (item?.description || '').trim();
+    const lotNotes = [
+        ...new Set((item?.lots || []).map((l) => (l.notes || '').trim()).filter(Boolean)),
+    ];
+    if (!description && lotNotes.length === 0) return null;
+
+    return (
+        <div className="mt-1.5 space-y-0.5">
+            {description && (
+                <p
+                    className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2"
+                    title={description}
+                >
+                    {description}
+                </p>
+            )}
+            {lotNotes.map((note) => (
+                <p
+                    key={note}
+                    className="text-[11px] text-gray-500 dark:text-gray-400 italic line-clamp-2 flex items-start gap-1"
+                    title={note}
+                >
+                    <Icon className="fas fa-info-circle text-[10px] mt-0.5 shrink-0 text-gray-400" />
+                    <span className="min-w-0 break-words">{note}</span>
+                </p>
+            ))}
+        </div>
+    );
+};
+
 const CustodyChips = ({ checkouts = [], profileMap }) => {
     if (!checkouts || checkouts.length === 0) return null;
     return (
@@ -2076,6 +2107,7 @@ const InventoryManagement = ({ user, profile }) => {
                                                                         {item.major_category === 'wafer_inventory' && (
                                                                             <WaferSpecChips item={item} />
                                                                         )}
+                                                                        <ItemNotesSummary item={item} />
                                                                         <HazardPills hazards={item.ghs_hazards} />
                                                                         <ExternalLinks item={item} />
                                                                     </div>
@@ -2258,6 +2290,7 @@ const InventoryManagement = ({ user, profile }) => {
                                             {item.major_category === 'wafer_inventory' && (
                                                 <WaferSpecChips item={item} />
                                             )}
+                                            <ItemNotesSummary item={item} />
                                             <HazardPills hazards={item.ghs_hazards} />
                                             <ExternalLinks item={item} />
 
