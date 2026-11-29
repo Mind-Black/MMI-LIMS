@@ -1,19 +1,46 @@
 import {test,expect} from '@playwright/test';
 const id='11111111-1111-1111-1111-111111111111';
-async function session(page,approved,{tutorialSeen=true,role='user',users=[],tools=[{id:1,name:'Test equipment',category:'Metrology',status:'up',license_req:true}]}={}) {
+async function session(page,approved,{tutorialSeen=true,role='user',users=[],tools=[{id:1,name:'Test equipment',category:'Metrology',status:'up',license_req:true}],bookings=[],userToolLicenses=[],slotWatches=[]}={}) {
  if(tutorialSeen) await page.addInitScript(()=>localStorage.setItem('mmi_tutorial_seen','true'));
  await page.addInitScript(({id})=>localStorage.setItem('sb-localhost-auth-token',JSON.stringify({access_token:'test-token',refresh_token:'refresh',expires_at:4102444800,expires_in:3600,token_type:'bearer',user:{id,email:'a@example.com',aud:'authenticated'}})),{id});
  await page.route('http://localhost:54321/**',async route=>{
- const path=new URL(route.request().url()).pathname;
+ const url=new URL(route.request().url());
+ const path=url.pathname;
  let body=[];
  if(path.includes('profiles')) {
  const single=route.request().headers().accept?.includes('vnd.pgrst.object');
  body=single ? {id,first_name:'Test',last_name:'Member',job_title:'Scientist',access_level:role,is_approved:approved,licenses:{'1':'level_3'},projects:[]} : users;
+ } else if(path.includes('/rest/v1/user_tool_licenses')) {
+ const userFilter=url.searchParams.get('user_id');
+ const uid=userFilter?.startsWith('eq.') ? userFilter.slice(3) : null;
+ body=uid ? userToolLicenses.filter(r=>r.user_id===uid) : userToolLicenses;
+ } else if(path.includes('/rest/v1/slot_watches')) {
+ body=slotWatches;
+ } else if(path.includes('/rest/v1/bookings')) {
+ let rows=[...bookings];
+ const statusEq=url.searchParams.get('status');
+ if(statusEq?.startsWith('eq.')) rows=rows.filter(b=>b.status===statusEq.slice(3));
+ const userEq=url.searchParams.get('user_id');
+ if(userEq?.startsWith('eq.')) rows=rows.filter(b=>b.user_id===userEq.slice(3));
+ const toolEq=url.searchParams.get('tool_id');
+ if(toolEq?.startsWith('eq.')) rows=rows.filter(b=>String(b.tool_id)===toolEq.slice(3));
+ for(const expr of url.searchParams.getAll('date')) {
+  if(expr.startsWith('gte.')) rows=rows.filter(b=>b.date>=expr.slice(4));
+  if(expr.startsWith('lte.')) rows=rows.filter(b=>b.date<=expr.slice(4));
  }
- if(path.includes('tools')) body=tools;
- if(path.includes('has_calendar_token')) body=false;
- if(path.includes('auth/v1/user')) body={id,email:'a@example.com'};
- if(path.includes('create_bookings')) {
+ const idGt=url.searchParams.get('id');
+ if(idGt?.startsWith('gt.')) rows=rows.filter(b=>Number(b.id)>Number(idGt.slice(3)));
+ const offset=Number(url.searchParams.get('offset')||0);
+ const limitParam=url.searchParams.get('limit');
+ if(limitParam!==null) rows=rows.slice(offset,offset+Number(limitParam));
+ body=rows;
+ } else if(path.includes('tools')) {
+ body=tools;
+ } else if(path.includes('has_calendar_token')) {
+ body=false;
+ } else if(path.includes('auth/v1/user')) {
+ body={id,email:'a@example.com'};
+ } else if(path.includes('create_bookings')) {
  const {p_ranges}=route.request().postDataJSON();
  expect(p_ranges).toHaveLength(1);expect(p_ranges[0]).not.toHaveProperty('user_id');
  body=p_ranges.map((r,i)=>({...r,id:i+1,user_id:id,user_name:'Test Member',tool_name:'Test equipment',created_at:new Date().toISOString(),starts_at:r.date+'T10:00:00Z',ends_at:r.date+'T11:00:00Z'}));
@@ -313,4 +340,232 @@ test('admin can promote and demote other approved users with confirmation, but c
  await expect(page.getByText('Administrator access removed for Lab Member.')).toBeVisible();
  expect(rpcCalls[1]).toEqual({p_user_id:member.id,p_access_level:'user'});
  await expect(rows.nth(1)).toContainText('user');
+});
+
+test('user can finish an active confirmed booking early with optional broadcast notification', async ({ page }) => {
+    const fmtDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vilnius', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Vilnius', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const nowMs = Date.now();
+    const startMs = nowMs - 60 * 60 * 1000;
+    const endMs = nowMs + 2 * 60 * 60 * 1000;
+    const activeBooking = {
+        id: 101,
+        tool_id: 1,
+        tool_name: 'Test equipment',
+        user_id: id,
+        user_name: 'Test Member',
+        project: 'General',
+        date: fmtDate.format(startMs),
+        time: fmtTime.format(startMs),
+        end_time: fmtTime.format(endMs),
+        starts_at: new Date(startMs).toISOString(),
+        ends_at: new Date(endMs).toISOString(),
+        status: 'confirmed',
+        created_at: new Date(startMs - 60 * 60 * 1000).toISOString(),
+    };
+    const bookingRows = [activeBooking];
+    await session(page, true, { bookings: bookingRows });
+
+    let finishEarlyPayload = null;
+    let releasedFrom = '';
+    await page.route('**/rpc/finish_booking_early', async route => {
+        expect(route.request().method()).toBe('POST');
+        finishEarlyPayload = route.request().postDataJSON();
+        const roundedMs = Math.floor(Date.now() / 1800000) * 1800000 + 1800000;
+        releasedFrom = fmtTime.format(roundedMs);
+        const updatedBooking = {
+            ...activeBooking,
+            end_time: releasedFrom,
+            ends_at: new Date(roundedMs).toISOString(),
+        };
+        bookingRows[0] = updatedBooking;
+        await route.fulfill({
+            json: {
+                booking: updatedBooking,
+                cancellation_event_id: null,
+                released_from: releasedFrom,
+                released_until: activeBooking.end_time,
+            },
+            headers: { 'Access-Control-Allow-Origin': '*' },
+        });
+    });
+
+    await page.goto('./');
+    const finishBtn = page.getByRole('button', { name: 'Finish Early' });
+    await expect(finishBtn).toBeVisible();
+    await finishBtn.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Finish Session Early' });
+    await expect(dialog).toBeVisible();
+    const broadcastCheckbox = dialog.getByRole('checkbox', { name: /Also notify all licensed users/i });
+    await expect(broadcastCheckbox).toBeVisible();
+    await expect(broadcastCheckbox).not.toBeChecked();
+    await broadcastCheckbox.check();
+    await Promise.all([
+        page.waitForResponse('**/rpc/finish_booking_early'),
+        dialog.getByRole('button', { name: 'Confirm' }).click(),
+    ]);
+
+    expect(finishEarlyPayload).toEqual({ p_ids: [101], p_notify_licensed: true });
+    await expect(page.getByText(`Session finished early. Freed ${releasedFrom} – ${activeBooking.end_time}.`)).toBeVisible();
+    await expect(page.getByText(`${activeBooking.time} – ${releasedFrom}`)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Finish Early' })).toHaveCount(0);
+});
+
+test('eligible user can toggle slot watch on and off in BookingModal', async ({ page }) => {
+    await session(page, true);
+    let watches = [];
+    const watchPosts = [];
+    const watchDeletes = [];
+
+    await page.route('**/rest/v1/slot_watches*', async route => {
+        const method = route.request().method();
+        if (method === 'GET') {
+            await route.fulfill({ json: watches, headers: { 'Access-Control-Allow-Origin': '*' } });
+        } else if (method === 'POST') {
+            const payload = route.request().postDataJSON();
+            watchPosts.push(payload);
+            const record = { id: 501, ...payload, created_at: new Date().toISOString() };
+            watches = [record];
+            await route.fulfill({ json: record, headers: { 'Access-Control-Allow-Origin': '*' } });
+        } else if (method === 'DELETE') {
+            watchDeletes.push(new URL(route.request().url()).search);
+            watches = [];
+            await route.fulfill({ json: [], headers: { 'Access-Control-Allow-Origin': '*' } });
+        } else {
+            await route.fallback();
+        }
+    });
+
+    await page.goto('./?view=tools');
+    await page.getByRole('button', { name: /^Book$/ }).first().click();
+
+    const watchDate = '2035-01-15';
+    await page.getByLabel('Date', { exact: true }).fill(watchDate);
+
+    const watchBtn = page.getByRole('button', { name: 'Notify me if a slot opens' });
+    await expect(watchBtn).toBeVisible();
+    await Promise.all([
+        page.waitForResponse(r => r.url().includes('/rest/v1/slot_watches') && r.request().method() === 'POST'),
+        watchBtn.click(),
+    ]);
+
+    expect(watchPosts).toEqual([{ user_id: id, tool_id: 1, watch_date: watchDate }]);
+    const watchingBtn = page.getByRole('button', { name: `Watching ${watchDate} (Click to stop)` });
+    await expect(watchingBtn).toBeVisible();
+    await expect(watchingBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await Promise.all([
+        page.waitForResponse(r => r.url().includes('/rest/v1/slot_watches') && r.request().method() === 'DELETE'),
+        watchingBtn.click(),
+    ]);
+    expect(watchDeletes).toHaveLength(1);
+    expect(watchDeletes[0]).toContain(`watch_date=eq.${watchDate}`);
+    await expect(page.getByRole('button', { name: 'Notify me if a slot opens' })).toBeVisible();
+});
+
+test('admin sees expired Level III license badge and can recertify for 1 year in User Management', async ({ page }) => {
+    const member = {
+        id: '22222222-2222-2222-2222-222222222222',
+        first_name: 'Lab',
+        last_name: 'Member',
+        access_level: 'user',
+        is_approved: true,
+        licenses: { '7': 'level_3' },
+        projects: [],
+    };
+    const tools = [
+        { id: 7, name: 'Beta', category: 'Imaging', status: 'up', license_req: true },
+    ];
+    const expiredLicense = {
+        user_id: member.id,
+        tool_id: 7,
+        level: 'level_3',
+        granted_at: '2024-01-01T00:00:00Z',
+        expires_at: '2024-06-01T23:59:59Z',
+        granted_by: id,
+        updated_at: '2024-01-01T00:00:00Z',
+    };
+    await session(page, true, { role: 'admin', users: [member], tools, userToolLicenses: [expiredLicense] });
+
+    const nextExpiryDate = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+    let recertifyPayload = null;
+    await page.route('**/rpc/recertify_user_tool_license', async route => {
+        expect(route.request().method()).toBe('POST');
+        recertifyPayload = route.request().postDataJSON();
+        await route.fulfill({
+            json: {
+                license: {
+                    ...expiredLicense,
+                    expires_at: `${nextExpiryDate}T23:59:59Z`,
+                    updated_at: new Date().toISOString(),
+                },
+            },
+            headers: { 'Access-Control-Allow-Origin': '*' },
+        });
+    });
+
+    await page.goto('./?view=users');
+    await page.getByRole('button', { name: 'Manage Access' }).click();
+
+    const betaRow = page.getByRole('list', { name: 'Equipment licenses' }).getByRole('listitem').filter({ hasText: 'Beta' });
+    await expect(betaRow.getByText('Expired → Level II')).toBeVisible();
+
+    await Promise.all([
+        page.waitForResponse('**/rpc/recertify_user_tool_license'),
+        betaRow.getByRole('button', { name: 'Recertify (+1 yr)' }).click(),
+    ]);
+    expect(recertifyPayload).toEqual({ p_user_id: member.id, p_tool_id: 7, p_expires_at: null });
+    await expect(page.getByText('License recertified for 1 year.')).toBeVisible();
+    await expect(betaRow.getByText('Expired → Level II')).toHaveCount(0);
+    await expect(betaRow.getByText(`Exp ${nextExpiryDate}`)).toBeVisible();
+    await expect(betaRow.getByLabel('Expiry date for Beta')).toHaveValue(nextExpiryDate);
+});
+
+test('admin can configure per-tool booking quotas in Infrastructure Management', async ({ page }) => {
+    const tools = [
+        { id: 1, name: 'Test equipment', category: 'Metrology', rate_category: 'A', location: 'Cleanroom A', status: 'up', license_req: true },
+    ];
+    await session(page, true, { role: 'admin', tools });
+
+    let patchPayload = null;
+    await page.route('**/rest/v1/tools*', async route => {
+        if (route.request().method() === 'PATCH') {
+            patchPayload = route.request().postDataJSON();
+            await route.fulfill({
+                json: { ...tools[0], ...patchPayload },
+                headers: { 'Access-Control-Allow-Origin': '*' },
+            });
+        } else {
+            await route.fallback();
+        }
+    });
+
+    await page.goto('./?view=infrastructure');
+    await page.getByRole('button', { name: 'Edit Test equipment' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Edit Equipment (ID 1)' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Max Hours / Booking').fill('2.5');
+    await dialog.getByLabel('Max Advance Days').fill('14');
+    await dialog.getByLabel('User Cooldown (Minutes)').fill('60');
+    await dialog.getByLabel('Tool Turnaround (Minutes)').fill('30');
+    await Promise.all([
+        page.waitForResponse(r => r.url().includes('/rest/v1/tools') && r.request().method() === 'PATCH'),
+        dialog.getByRole('button', { name: 'Save Changes' }).click(),
+    ]);
+
+    expect(patchPayload).toMatchObject({
+        max_hours_per_booking: 2.5,
+        max_advance_days: 14,
+        cooldown_minutes: 60,
+        turnaround_minutes: 30,
+    });
+    await expect(page.getByText('Updated "Test equipment" successfully!')).toBeVisible();
+
+    const tableRegion = page.getByRole('region', { name: 'Laboratory infrastructure table' });
+    await expect(tableRegion.getByText('Max 2.5h')).toBeVisible();
+    await expect(tableRegion.getByText('14d ahead')).toBeVisible();
+    await expect(tableRegion.getByText('60m cooldown')).toBeVisible();
+    await expect(tableRegion.getByText('30m turnaround')).toBeVisible();
 });

@@ -276,14 +276,96 @@ export const ACCESS_LEVEL_LABELS = {
     level_3: 'Level III – Independent'
 };
 
+export const LICENSE_EXPIRING_SOON_DAYS = 30;
+
 /**
- * Resolves a user's access level for a tool from profile.licenses.
+ * Evaluates license expiration and effective access level for a user_tool_licenses record.
+ * - Expired Level III downgrades to Level II (requires confirmation) until recertified.
+ * - Expired Level II blocks booking ('none') until recertified.
+ */
+export const getLicenseStatus = (licenseRecord, nowDate = new Date()) => {
+    if (!licenseRecord || !licenseRecord.level || licenseRecord.level === TOOL_ACCESS_LEVELS.NONE) {
+        return {
+            level: TOOL_ACCESS_LEVELS.NONE,
+            effectiveLevel: TOOL_ACCESS_LEVELS.NONE,
+            grantedAt: null,
+            expiresAt: null,
+            isExpired: false,
+            isExpiringSoon: false,
+            daysRemaining: null
+        };
+    }
+
+    const level = licenseRecord.level;
+    const expiresAt = licenseRecord.expires_at || null;
+    const grantedAt = licenseRecord.granted_at || null;
+
+    if (!expiresAt) {
+        return {
+            level,
+            effectiveLevel: level,
+            grantedAt,
+            expiresAt: null,
+            isExpired: false,
+            isExpiringSoon: false,
+            daysRemaining: null
+        };
+    }
+
+    const expMs = new Date(expiresAt).getTime();
+    const nowMs = nowDate instanceof Date ? nowDate.getTime() : new Date(nowDate).getTime();
+
+    if (isNaN(expMs)) {
+        return {
+            level,
+            effectiveLevel: level,
+            grantedAt,
+            expiresAt,
+            isExpired: false,
+            isExpiringSoon: false,
+            daysRemaining: null
+        };
+    }
+
+    const isExpired = expMs <= nowMs;
+    const daysRemaining = Math.ceil((expMs - nowMs) / 86400000);
+    const isExpiringSoon = !isExpired && daysRemaining <= LICENSE_EXPIRING_SOON_DAYS;
+
+    let effectiveLevel = level;
+    if (isExpired) {
+        if (level === TOOL_ACCESS_LEVELS.LEVEL_3) {
+            effectiveLevel = TOOL_ACCESS_LEVELS.LEVEL_2;
+        } else if (level === TOOL_ACCESS_LEVELS.LEVEL_2) {
+            effectiveLevel = TOOL_ACCESS_LEVELS.NONE;
+        }
+    }
+
+    return {
+        level,
+        effectiveLevel,
+        grantedAt,
+        expiresAt,
+        isExpired,
+        isExpiringSoon,
+        daysRemaining
+    };
+};
+
+/**
+ * Resolves a user's raw access level for a tool from profile.licenses (or profile.tool_licenses).
  * Supports:
  * - Object format: { "1": "level_2" }
  * - Array format (legacy backwards compatibility): ["1", 2] -> 'level_3'
  */
 export const getToolAccessLevel = (profile, toolId) => {
-    if (!profile?.licenses || toolId == null) return TOOL_ACCESS_LEVELS.NONE;
+    if (!profile || toolId == null) return TOOL_ACCESS_LEVELS.NONE;
+
+    const record = profile.tool_licenses?.[toolId] || profile.tool_licenses?.[String(toolId)];
+    if (record?.level && Object.values(TOOL_ACCESS_LEVELS).includes(record.level)) {
+        return record.level;
+    }
+
+    if (!profile.licenses) return TOOL_ACCESS_LEVELS.NONE;
 
     // Legacy array format
     if (Array.isArray(profile.licenses)) {
@@ -316,9 +398,9 @@ export const isToolResponsibleUser = (tool, userOrProfile) => {
 
 /**
  * Centralized equipment booking eligibility check.
- * Handles license-free equipment (tool.license_req = false), 3-tier access levels, and admin overrides.
+ * Handles license-free equipment (tool.license_req = false), 3-tier access levels, license expiry, and admin overrides.
  */
-export const checkBookingEligibility = (tool, profile, isAdminOverride = false) => {
+export const checkBookingEligibility = (tool, profile, isAdminOverride = false, nowDate = new Date()) => {
     if (!tool) {
         return { canBook: false, level: TOOL_ACCESS_LEVELS.NONE, reason: 'Tool details missing' };
     }
@@ -336,7 +418,48 @@ export const checkBookingEligibility = (tool, profile, isAdminOverride = false) 
         return { canBook: true, level: TOOL_ACCESS_LEVELS.LEVEL_3, requiresConfirmation: false, reason: null };
     }
 
-    const level = getToolAccessLevel(profile, tool.id);
+    const licenseRecord = profile?.tool_licenses?.[tool.id] || profile?.tool_licenses?.[String(tool.id)];
+    const rawLevel = getToolAccessLevel(profile, tool.id);
+    const status = licenseRecord
+        ? getLicenseStatus(licenseRecord, nowDate)
+        : {
+            level: rawLevel,
+            effectiveLevel: rawLevel,
+            grantedAt: null,
+            expiresAt: null,
+            isExpired: false,
+            isExpiringSoon: false,
+            daysRemaining: null
+        };
+
+    if (status.isExpired && status.level === TOOL_ACCESS_LEVELS.LEVEL_2) {
+        return {
+            canBook: false,
+            level: TOOL_ACCESS_LEVELS.NONE,
+            rawLevel: TOOL_ACCESS_LEVELS.LEVEL_2,
+            isExpired: true,
+            isExpiringSoon: false,
+            expiresAt: status.expiresAt,
+            canApply: false,
+            requiresConfirmation: false,
+            reason: 'Your Level II license has expired. Contact the Tool Responsible for recertification.'
+        };
+    }
+
+    if (status.isExpired && status.level === TOOL_ACCESS_LEVELS.LEVEL_3) {
+        return {
+            canBook: true,
+            level: TOOL_ACCESS_LEVELS.LEVEL_2,
+            rawLevel: TOOL_ACCESS_LEVELS.LEVEL_3,
+            isExpired: true,
+            isExpiringSoon: false,
+            expiresAt: status.expiresAt,
+            requiresConfirmation: true,
+            reason: 'Your Level III annual safety recertification has expired. Bookings require Tool Responsible confirmation until recertified.'
+        };
+    }
+
+    const level = status.effectiveLevel;
 
     if (level === TOOL_ACCESS_LEVELS.NONE) {
         return {
@@ -362,6 +485,11 @@ export const checkBookingEligibility = (tool, profile, isAdminOverride = false) 
         return {
             canBook: true,
             level: TOOL_ACCESS_LEVELS.LEVEL_2,
+            rawLevel: status.level,
+            isExpired: false,
+            isExpiringSoon: status.isExpiringSoon,
+            expiresAt: status.expiresAt,
+            daysRemaining: status.daysRemaining,
             requiresConfirmation: true,
             reason: null
         };
@@ -371,12 +499,164 @@ export const checkBookingEligibility = (tool, profile, isAdminOverride = false) 
         return {
             canBook: true,
             level: TOOL_ACCESS_LEVELS.LEVEL_3,
+            rawLevel: status.level,
+            isExpired: false,
+            isExpiringSoon: status.isExpiringSoon,
+            expiresAt: status.expiresAt,
+            daysRemaining: status.daysRemaining,
             requiresConfirmation: false,
             reason: null
         };
     }
 
     return { canBook: false, level: TOOL_ACCESS_LEVELS.NONE, reason: 'License required for this equipment' };
+};
+
+/**
+ * Computes the rounded-up 30-minute early end slot for an active confirmed booking.
+ * Returns null if the booking is not in progress or is already in its final 30-minute slot.
+ */
+export const getRoundedEarlyEndSlot = (booking, nowDate = new Date()) => {
+    if (!booking) return null;
+    const nowMs = nowDate instanceof Date ? nowDate.getTime() : new Date(nowDate).getTime();
+    if (isNaN(nowMs)) return null;
+
+    const startMs = booking.starts_at
+        ? new Date(booking.starts_at).getTime()
+        : (booking.date ? getVilniusInstant(booking.date, booking.startTime || booking.time || '00:00') : NaN);
+    const endMs = booking.ends_at
+        ? new Date(booking.ends_at).getTime()
+        : (booking.date ? getVilniusInstant(booking.date, booking.endTime || booking.end_time || '23:59') : NaN);
+
+    if (isNaN(startMs) || isNaN(endMs)) return null;
+    if (startMs > nowMs || endMs <= nowMs) return null;
+
+    const roundedMs = Math.floor(nowMs / 1800000) * 1800000 + 1800000;
+    const newEndMs = Math.max(roundedMs, startMs + 1800000);
+    if (newEndMs >= endMs) return null;
+
+    const newEndTime = getVilniusNow(new Date(newEndMs)).timeStr;
+    const oldEndTime = (booking.endTime || booking.end_time)
+        ? String(booking.endTime || booking.end_time).slice(0, 5)
+        : getVilniusNow(new Date(endMs)).timeStr;
+
+    return {
+        newEndMs,
+        newEndTime,
+        oldEndTime,
+        releasedMinutes: Math.round((endMs - newEndMs) / 60000)
+    };
+};
+
+/**
+ * Returns true when an active confirmed booking has at least one 30-minute slot left to release.
+ */
+export const canFinishBookingEarly = (booking, nowDate = new Date()) => {
+    return Boolean(booking && booking.status === 'confirmed' && getRoundedEarlyEndSlot(booking, nowDate));
+};
+
+/**
+ * Validates candidate booking ranges against per-tool quotas:
+ * - max_hours_per_booking
+ * - max_advance_days
+ * - cooldown_minutes (per-user on same tool)
+ * - turnaround_minutes (tool-wide across all users)
+ * Bypassed when isManagerOverride is true (Admin or Tool Responsible).
+ */
+export const validateToolBookingQuotas = (
+    tool,
+    ranges,
+    existingBookings = [],
+    userId = null,
+    isManagerOverride = false,
+    nowDate = new Date()
+) => {
+    if (!tool || isManagerOverride || !Array.isArray(ranges) || ranges.length === 0) {
+        return { valid: true, errors: [] };
+    }
+
+    const maxHours = tool.max_hours_per_booking != null ? Number(tool.max_hours_per_booking) : null;
+    const maxAdvanceDays = tool.max_advance_days != null ? Number(tool.max_advance_days) : null;
+    const cooldownMins = tool.cooldown_minutes != null ? Number(tool.cooldown_minutes) : null;
+    const turnaroundMins = tool.turnaround_minutes != null ? Number(tool.turnaround_minutes) : null;
+
+    const errors = [];
+    const todayStr = getVilniusNow(nowDate).dateStr;
+    const maxDateStr = maxAdvanceDays != null ? formatLocalDate(addDays(todayStr, maxAdvanceDays)) : null;
+
+    const resolveWindowMs = (item) => {
+        if (item.starts_at && item.ends_at) {
+            const s = new Date(item.starts_at).getTime();
+            const e = new Date(item.ends_at).getTime();
+            if (!isNaN(s) && !isNaN(e)) return { startMs: s, endMs: e };
+        }
+        const dateStr = item.date;
+        const startStr = String(item.startTime || item.time || '00:00').slice(0, 5);
+        const endStr = String(item.endTime || item.end_time || getNextSlotTime(startStr)).slice(0, 5);
+        const endDateStr = endStr <= startStr ? formatLocalDate(addDays(dateStr, 1)) : dateStr;
+        return {
+            startMs: getVilniusInstant(dateStr, startStr),
+            endMs: getVilniusInstant(endDateStr, endStr)
+        };
+    };
+
+    const activePeerBookings = (existingBookings || [])
+        .filter(b => b && b.status !== 'rejected' && b.status !== 'cancelled' && String(b.tool_id) === String(tool.id))
+        .map(b => ({
+            ...b,
+            ...resolveWindowMs(b)
+        }));
+
+    const acceptedBatch = [];
+
+    for (const r of ranges) {
+        const ignoreSet = new Set(Array.isArray(r.ignoredIds) ? r.ignoredIds : (r.ignoredIds != null ? [r.ignoredIds] : []));
+        const { startMs, endMs } = resolveWindowMs(r);
+        const durationHours = (endMs - startMs) / 3600000;
+
+        if (maxHours != null && maxHours > 0 && durationHours > maxHours) {
+            errors.push(`Booking duration (${durationHours.toFixed(1).replace(/\.0$/, '')}h) exceeds the ${maxHours}h limit per booking for ${tool.name}.`);
+        }
+
+        if (maxDateStr && r.date > maxDateStr) {
+            errors.push(`Cannot book ${tool.name} more than ${maxAdvanceDays} day${maxAdvanceDays === 1 ? '' : 's'} in advance (latest: ${maxDateStr}).`);
+        }
+
+        const peers = [
+            ...activePeerBookings.filter(b => {
+                if (b.id != null && ignoreSet.has(b.id)) return false;
+                if (Array.isArray(b.ids) && b.ids.some(id => ignoreSet.has(id))) return false;
+                return true;
+            }),
+            ...acceptedBatch
+        ];
+
+        if (cooldownMins != null && cooldownMins > 0 && userId) {
+            const cdMs = cooldownMins * 60000;
+            const conflict = peers.some(b => {
+                if (b.user_id !== userId) return false;
+                return startMs < (b.endMs + cdMs) && endMs > (b.startMs - cdMs);
+            });
+            if (conflict) {
+                errors.push(`Per-user cooldown requires at least ${cooldownMins} minutes between your bookings on ${tool.name}.`);
+            }
+        }
+
+        if (turnaroundMins != null && turnaroundMins > 0) {
+            const taMs = turnaroundMins * 60000;
+            const conflict = peers.some(b => startMs < (b.endMs + taMs) && endMs > (b.startMs - taMs));
+            if (conflict) {
+                errors.push(`Equipment turnaround requires at least ${turnaroundMins} minutes between bookings on ${tool.name}.`);
+            }
+        }
+
+        acceptedBatch.push({ user_id: userId, startMs, endMs });
+    }
+
+    return {
+        valid: errors.length === 0,
+        errors: [...new Set(errors)]
+    };
 };
 
 /**

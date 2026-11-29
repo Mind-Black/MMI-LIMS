@@ -34,6 +34,121 @@ const statusTheme = {
     }
 };
 
+const QUOTA_FIELDS = [
+    {
+        key: 'max_hours_per_booking',
+        label: 'Max Hours / Booking',
+        step: '0.5',
+        min: '0.5',
+        helper: 'Maximum duration of a single booking (hours).',
+        integer: false,
+        minVal: 0.01,
+        maxVal: 999.99,
+        errorMessage: 'Max hours per booking must be a positive number (up to 999.99).'
+    },
+    {
+        key: 'max_advance_days',
+        label: 'Max Advance Days',
+        step: '1',
+        min: '1',
+        helper: 'How many days ahead users can reserve.',
+        integer: true,
+        minVal: 1,
+        maxVal: 2147483647,
+        errorMessage: 'Max advance days must be a whole number of at least 1.'
+    },
+    {
+        key: 'cooldown_minutes',
+        label: 'User Cooldown (Minutes)',
+        step: '1',
+        min: '0',
+        helper: 'Wait time before the same user can rebook this tool.',
+        integer: true,
+        minVal: 0,
+        maxVal: 2147483647,
+        errorMessage: 'User cooldown must be a whole number of 0 or more minutes.'
+    },
+    {
+        key: 'turnaround_minutes',
+        label: 'Tool Turnaround (Minutes)',
+        step: '1',
+        min: '0',
+        helper: "Buffer gap between any two users' bookings.",
+        integer: true,
+        minVal: 0,
+        maxVal: 2147483647,
+        errorMessage: 'Tool turnaround must be a whole number of 0 or more minutes.'
+    }
+];
+
+const formatQuotaInputValue = (value) => {
+    if (value == null || value === '') return '';
+    const num = Number(value);
+    return Number.isFinite(num) ? String(num) : '';
+};
+
+const parseQuotaFields = (source) => {
+    const errors = {};
+    const values = {};
+
+    for (const field of QUOTA_FIELDS) {
+        const raw = source?.[field.key];
+        const trimmed = raw == null ? '' : String(raw).trim();
+        if (trimmed === '') {
+            values[field.key] = null;
+            continue;
+        }
+        const parsed = Number(trimmed);
+        const validType = field.integer ? Number.isInteger(parsed) : Number.isFinite(parsed);
+        if (!validType || parsed < field.minVal || parsed > field.maxVal) {
+            errors[field.key] = field.errorMessage;
+        } else {
+            values[field.key] = field.integer ? parsed : Math.round(parsed * 100) / 100;
+        }
+    }
+
+    return { errors, values };
+};
+
+const getToolRulePills = (tool) => {
+    if (!tool) return [];
+    const pills = [];
+    const maxHours = tool.max_hours_per_booking != null ? Number(tool.max_hours_per_booking) : null;
+    const maxAdvance = tool.max_advance_days != null ? Number(tool.max_advance_days) : null;
+    const cooldown = tool.cooldown_minutes != null ? Number(tool.cooldown_minutes) : null;
+    const turnaround = tool.turnaround_minutes != null ? Number(tool.turnaround_minutes) : null;
+
+    if (maxHours != null && Number.isFinite(maxHours) && maxHours > 0) {
+        pills.push({
+            key: 'max_hours_per_booking',
+            label: `Max ${maxHours}h`,
+            title: `Maximum ${maxHours} hours per booking`
+        });
+    }
+    if (maxAdvance != null && Number.isFinite(maxAdvance) && maxAdvance >= 1) {
+        pills.push({
+            key: 'max_advance_days',
+            label: `${maxAdvance}d ahead`,
+            title: `Bookable up to ${maxAdvance} days in advance`
+        });
+    }
+    if (cooldown != null && Number.isFinite(cooldown) && cooldown > 0) {
+        pills.push({
+            key: 'cooldown_minutes',
+            label: `${cooldown}m cooldown`,
+            title: `${cooldown} min per-user cooldown between bookings`
+        });
+    }
+    if (turnaround != null && Number.isFinite(turnaround) && turnaround > 0) {
+        pills.push({
+            key: 'turnaround_minutes',
+            label: `${turnaround}m turnaround`,
+            title: `${turnaround} min turnaround buffer between bookings`
+        });
+    }
+    return pills;
+};
+
 const ToolThumbnail = ({ tool, sizeClass = 'w-11 h-11' }) => {
     const staticImg = getToolImage(tool.id);
     if (tool.image_url) {
@@ -92,15 +207,30 @@ const InfrastructureManagement = ({
     const [isSyncGuideOpen, setIsSyncGuideOpen] = useState(false);
     const [syncGuideToolId, setSyncGuideToolId] = useState('');
     const [editingTool, setEditingTool] = useState(null);
+    const [editErrors, setEditErrors] = useState({});
     const [isSavingEdit, setIsSavingEdit] = useState(false);
     const [toolToDelete, setToolToDelete] = useState(null);
     const [deletingToolId, setDeletingToolId] = useState(null);
     const [availableUsers, setAvailableUsers] = useState([]);
     const { showToast } = useToast();
     const syncGuideDialogRef = useDialogFocus(isSyncGuideOpen, () => setIsSyncGuideOpen(false));
-    const editDialogRef = useDialogFocus(Boolean(editingTool), () => {
-        if (!isSavingEdit) setEditingTool(null);
-    });
+    const closeEditModal = () => {
+        if (isSavingEdit) return;
+        setEditingTool(null);
+        setEditErrors({});
+    };
+    const editDialogRef = useDialogFocus(Boolean(editingTool), closeEditModal);
+
+    const openEditModal = (tool) => {
+        setEditErrors({});
+        setEditingTool({
+            ...tool,
+            max_hours_per_booking: formatQuotaInputValue(tool.max_hours_per_booking),
+            max_advance_days: formatQuotaInputValue(tool.max_advance_days),
+            cooldown_minutes: formatQuotaInputValue(tool.cooldown_minutes),
+            turnaround_minutes: formatQuotaInputValue(tool.turnaround_minutes)
+        });
+    };
 
     // Fetch users for Tool Responsible assignment dropdown
     useEffect(() => {
@@ -217,6 +347,14 @@ const InfrastructureManagement = ({
             return;
         }
 
+        const { errors: quotaErrors, values: quotaValues } = parseQuotaFields(editingTool);
+        if (Object.keys(quotaErrors).length > 0) {
+            setEditErrors(quotaErrors);
+            showToast(Object.values(quotaErrors)[0], 'error');
+            return;
+        }
+        setEditErrors({});
+
         setIsSavingEdit(true);
         const updates = {
             name: editingTool.name.trim(),
@@ -230,7 +368,8 @@ const InfrastructureManagement = ({
             secondary_responsible_id: editingTool.secondary_responsible_id || null,
             ms_bookings_sync_enabled: syncEnabled,
             ms_bookings_email: bookingsEmail,
-            ms_bookings_service_id: editingTool.ms_bookings_service_id?.trim() || null
+            ms_bookings_service_id: editingTool.ms_bookings_service_id?.trim() || null,
+            ...quotaValues
         };
 
         try {
@@ -238,7 +377,7 @@ const InfrastructureManagement = ({
                 .from('tools')
                 .update(updates)
                 .eq('id', editingTool.id)
-                .select('id, name, category, rate_category, status, location, license_req, description, image_url, primary_responsible_id, secondary_responsible_id, ms_bookings_email, ms_bookings_service_id, ms_bookings_sync_enabled')
+                .select('id, name, category, rate_category, status, location, license_req, description, image_url, primary_responsible_id, secondary_responsible_id, ms_bookings_email, ms_bookings_service_id, ms_bookings_sync_enabled, max_hours_per_booking, max_advance_days, cooldown_minutes, turnaround_minutes')
                 .single();
 
             // Fallback if newly added columns not yet applied on DB
@@ -251,6 +390,10 @@ const InfrastructureManagement = ({
                 delete legacyUpdates.secondary_responsible_id;
                 delete legacyUpdates.image_url;
                 delete legacyUpdates.rate_category;
+                delete legacyUpdates.max_hours_per_booking;
+                delete legacyUpdates.max_advance_days;
+                delete legacyUpdates.cooldown_minutes;
+                delete legacyUpdates.turnaround_minutes;
                 const retry = await supabase
                     .from('tools')
                     .update(legacyUpdates)
@@ -277,6 +420,7 @@ const InfrastructureManagement = ({
                 onToolsChange(prev => prev.map(t => t.id === data.id ? { ...t, ...enrichedTool } : t));
             }
             setEditingTool(null);
+            setEditErrors({});
         } catch (err) {
             console.error('Error updating tool metadata:', err);
             showToast('Failed to update equipment: ' + (err.message || 'Unknown error'), 'error');
@@ -634,6 +778,7 @@ const InfrastructureManagement = ({
                         const respName = resp ? `${resp.first_name || ''} ${resp.last_name || ''}`.trim() : 'Lab Administrator';
                         const secRespName = secResp ? `${secResp.first_name || ''} ${secResp.last_name || ''}`.trim() : '';
                         const theme = statusTheme[tool.status] || statusTheme.up;
+                        const rulePills = getToolRulePills(tool);
 
                         return (
                             <div key={tool.id} className={`p-4 space-y-3 text-sm border-l-4 ${theme.border}`}>
@@ -657,6 +802,15 @@ const InfrastructureManagement = ({
                                                 {tool.category}
                                             </span>
                                             <RateCategoryBadge rate={tool.rate_category} />
+                                            {rulePills.map(pill => (
+                                                <span
+                                                    key={pill.key}
+                                                    title={pill.title}
+                                                    className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/60"
+                                                >
+                                                    {pill.label}
+                                                </span>
+                                            ))}
                                             {tool.ms_bookings_sync_enabled && tool.ms_bookings_email && (
                                                 <button
                                                     type="button"
@@ -735,7 +889,7 @@ const InfrastructureManagement = ({
                                 <div className="flex gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => setEditingTool(tool)}
+                                        onClick={() => openEditModal(tool)}
                                         className="btn btn-secondary btn-sm min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5"
                                     >
                                         <Icon className="fas fa-edit" />
@@ -860,6 +1014,7 @@ const InfrastructureManagement = ({
                                 const respName = resp ? `${resp.first_name || ''} ${resp.last_name || ''}`.trim() : 'Lab Administrator';
                                 const secRespName = secResp ? `${secResp.first_name || ''} ${secResp.last_name || ''}`.trim() : '';
                                 const theme = statusTheme[tool.status] || statusTheme.up;
+                                const rulePills = getToolRulePills(tool);
 
                                 return (
                                     <tr key={tool.id} className="hover:bg-blue-50/25 dark:hover:bg-blue-900/10 transition-colors">
@@ -887,6 +1042,19 @@ const InfrastructureManagement = ({
                                                     {tool.description && (
                                                         <div className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1 max-w-xs">
                                                             {tool.description}
+                                                        </div>
+                                                    )}
+                                                    {rulePills.length > 0 && (
+                                                        <div className="flex flex-wrap items-center gap-1 mt-1">
+                                                            {rulePills.map(pill => (
+                                                                <span
+                                                                    key={pill.key}
+                                                                    title={pill.title}
+                                                                    className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/60"
+                                                                >
+                                                                    {pill.label}
+                                                                </span>
+                                                            ))}
                                                         </div>
                                                     )}
                                                 </div>
@@ -956,7 +1124,7 @@ const InfrastructureManagement = ({
                                             <div className="inline-flex justify-end gap-1.5">
                                                 <button
                                                     type="button"
-                                                    onClick={() => setEditingTool(tool)}
+                                                    onClick={() => openEditModal(tool)}
                                                     aria-label={`Edit ${tool.name}`}
                                                     className="btn btn-secondary btn-sm px-2.5 py-1.5 text-xs inline-flex items-center gap-1"
                                                     title="Edit equipment metadata & Tool Responsibles"
@@ -998,7 +1166,7 @@ const InfrastructureManagement = ({
                 <div
                     className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 modal-backdrop"
                     onClick={(e) => {
-                        if (e.target === e.currentTarget && !isSavingEdit) setEditingTool(null);
+                        if (e.target === e.currentTarget) closeEditModal();
                     }}
                 >
                     <div
@@ -1016,7 +1184,7 @@ const InfrastructureManagement = ({
                             </h2>
                             <button
                                 type="button"
-                                onClick={() => setEditingTool(null)}
+                                onClick={closeEditModal}
                                 disabled={isSavingEdit}
                                 aria-label="Close edit equipment dialog"
                                 className="btn-icon shrink-0"
@@ -1210,6 +1378,55 @@ const InfrastructureManagement = ({
                                     </div>
                                 </div>
 
+                                {/* Booking Rules & Quotas (Optional) */}
+                                <div className="space-y-3 p-3.5 bg-slate-50/80 dark:bg-gray-900/40 rounded-lg border border-gray-200 dark:border-gray-700">
+                                    <div>
+                                        <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                                            <Icon className="fas fa-sliders-h text-blue-600 dark:text-blue-400 text-xs" />
+                                            Booking Rules &amp; Quotas (Optional)
+                                        </h3>
+                                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                            Leave any field blank for no limit. Admins and Tool Responsibles bypass quotas.
+                                        </p>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        {QUOTA_FIELDS.map((field) => {
+                                            const error = editErrors[field.key];
+                                            return (
+                                                <div key={field.key}>
+                                                    <label
+                                                        htmlFor={`edit-tool-${field.key}`}
+                                                        className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1"
+                                                    >
+                                                        {field.label}
+                                                    </label>
+                                                    <input
+                                                        id={`edit-tool-${field.key}`}
+                                                        type="number"
+                                                        step={field.step}
+                                                        min={field.min}
+                                                        placeholder="No limit"
+                                                        value={editingTool[field.key] ?? ''}
+                                                        onChange={(e) => {
+                                                            setEditingTool({ ...editingTool, [field.key]: e.target.value });
+                                                            if (editErrors[field.key]) {
+                                                                setEditErrors(prev => ({ ...prev, [field.key]: '' }));
+                                                            }
+                                                        }}
+                                                        aria-invalid={Boolean(error)}
+                                                        className={`input-field text-base sm:text-sm ${error ? 'border-red-500' : ''}`}
+                                                    />
+                                                    {error ? (
+                                                        <p className="text-[11px] text-red-500 mt-1">{error}</p>
+                                                    ) : (
+                                                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{field.helper}</p>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
                                 {/* Media & Description */}
                                 <div className="space-y-3">
                                     <div>
@@ -1243,7 +1460,7 @@ const InfrastructureManagement = ({
                             <div className="px-4 sm:px-6 py-3 border-t dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/50 flex justify-end gap-2 shrink-0">
                                 <button
                                     type="button"
-                                    onClick={() => setEditingTool(null)}
+                                    onClick={closeEditModal}
                                     disabled={isSavingEdit}
                                     className="btn btn-secondary btn-sm"
                                 >

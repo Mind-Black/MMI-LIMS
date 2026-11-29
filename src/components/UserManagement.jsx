@@ -5,9 +5,16 @@ import ConfirmModal from './ConfirmModal';
 import { supabase } from '../supabaseClient';
 import { useToast } from '../context/useToast';
 import {
+    fetchUserToolLicenses,
+    setUserToolLicense,
+    recertifyUserToolLicense
+} from '../services/bookings';
+import {
     TOOL_ACCESS_LEVELS,
     ACCESS_LEVEL_LABELS,
-    getToolAccessLevel
+    getToolAccessLevel,
+    getLicenseStatus,
+    isToolResponsibleUser
 } from '../utils/bookingUtils';
 
 const equipmentCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -49,8 +56,31 @@ const getLicenseCounts = (licenses) => {
     return { level_1: 0, level_2: 0, level_3: 0, total: 0 };
 };
 
-const LicensePills = ({ licenses }) => {
+const formatExpiryDate = (expiresAt) => {
+    if (!expiresAt) return '';
+    const match = String(expiresAt).match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+    const d = new Date(expiresAt);
+    return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+};
+
+const getLicenseExpiryCounts = (toolLicenses) => {
+    if (!toolLicenses || typeof toolLicenses !== 'object') {
+        return { expiredCount: 0, expiringSoonCount: 0 };
+    }
+    let expiredCount = 0;
+    let expiringSoonCount = 0;
+    for (const record of Object.values(toolLicenses)) {
+        const status = getLicenseStatus(record);
+        if (status.isExpired) expiredCount++;
+        else if (status.isExpiringSoon) expiringSoonCount++;
+    }
+    return { expiredCount, expiringSoonCount };
+};
+
+const LicensePills = ({ licenses, toolLicenses }) => {
     const counts = getLicenseCounts(licenses);
+    const { expiredCount, expiringSoonCount } = getLicenseExpiryCounts(toolLicenses);
     if (counts.total === 0) {
         return <span className="text-xs text-gray-400 dark:text-gray-500 italic">No licenses</span>;
     }
@@ -69,6 +99,24 @@ const LicensePills = ({ licenses }) => {
             {counts.level_1 > 0 && (
                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/35 text-amber-800 dark:text-amber-300 tabular-nums">
                     {counts.level_1} L-I
+                </span>
+            )}
+            {expiredCount > 0 && (
+                <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-100 dark:bg-rose-900/35 text-rose-700 dark:text-rose-300 tabular-nums"
+                    title={`${expiredCount} expired license${expiredCount === 1 ? '' : 's'}`}
+                >
+                    <Icon className="fas fa-exclamation-circle text-[10px]" />
+                    {expiredCount} Expired
+                </span>
+            )}
+            {expiringSoonCount > 0 && (
+                <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/35 text-amber-800 dark:text-amber-300 tabular-nums"
+                    title={`${expiringSoonCount} license${expiringSoonCount === 1 ? '' : 's'} expiring within 30 days`}
+                >
+                    <Icon className="fas fa-clock text-[10px]" />
+                    {expiringSoonCount} Expiring
                 </span>
             )}
         </div>
@@ -105,6 +153,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
     const [approvalFilter, setApprovalFilter] = useState('all');
     const [roleFilter, setRoleFilter] = useState('all');
     const [savingLicense, setSavingLicense] = useState(false);
+    const [expiryDrafts, setExpiryDrafts] = useState({});
     const [roleChangeTarget, setRoleChangeTarget] = useState(null);
     const [savingRole, setSavingRole] = useState(false);
     const [newProjectName, setNewProjectName] = useState('');
@@ -169,11 +218,25 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
             });
     }, [equipmentSearch, equipmentSort, licenseFilter, selectedUser, tools]);
 
+    const currentUserProfile = useMemo(
+        () => allUsers.find(u => u.id === currentUser?.id),
+        [allUsers, currentUser?.id]
+    );
+
+    const canManageTool = useCallback((tool) => {
+        if (!currentUser) return true;
+        if (currentUser.access_level === 'admin' || currentUser.is_super_admin) return true;
+        if (currentUserProfile?.access_level === 'admin' || currentUserProfile?.is_super_admin) return true;
+        if (isToolResponsibleUser(tool, currentUser)) return true;
+        return currentUser.access_level === undefined && !currentUserProfile;
+    }, [currentUser, currentUserProfile]);
+
     const toggleUserDetails = user => {
         setSelectedUser(selectedUser?.id === user.id ? null : user);
         setEquipmentSearch('');
         setEquipmentSort('name-asc');
         setLicenseFilter('all');
+        setExpiryDrafts({});
         setNewProjectName('');
     };
 
@@ -189,8 +252,33 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
             const { data: users, error } = await query.range(page * 100, page * 100 + 100);
             if (error) throw error;
             if (request !== requestRef.current) return;
+
+            let licensesByUser = {};
+            try {
+                const licenseRows = await fetchUserToolLicenses();
+                if (Array.isArray(licenseRows)) {
+                    for (const row of licenseRows) {
+                        if (!row?.user_id || row.tool_id == null) continue;
+                        if (!licensesByUser[row.user_id]) licensesByUser[row.user_id] = {};
+                        licensesByUser[row.user_id][String(row.tool_id)] = row;
+                    }
+                }
+            } catch {
+                licensesByUser = {};
+            }
+
+            if (request !== requestRef.current) return;
+            const enrichedUsers = users.slice(0, 100).map(u => ({
+                ...u,
+                tool_licenses: licensesByUser[u.id] || {},
+            }));
             setHasMore(users.length > 100);
-            setAllUsers(users.slice(0, 100));
+            setAllUsers(enrichedUsers);
+            setSelectedUser(prev => {
+                if (!prev) return prev;
+                const updated = enrichedUsers.find(u => u.id === prev.id);
+                return updated ? updated : prev;
+            });
         } catch (error) {
             console.error('Error fetching users:', error);
             showToast('Failed to fetch users: ' + error.message, 'error');
@@ -206,17 +294,55 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
     }, [fetchUsers]);
 
     // Update access level for a tool (Level I, Level II, Level III, or None)
-    const handleSetAccessLevel = async (userId, toolId, newLevel) => {
+    const handleSetAccessLevel = async (userId, toolId, newLevel, customExpiresAt, useDefaultExpiry) => {
         const userToUpdate = allUsers.find(u => u.id === userId);
         if (!userToUpdate) return;
 
+        const toolKey = String(toolId);
         setSavingLicense(true);
         try {
-            const { data, error } = await supabase.rpc('set_user_tool_license', { p_user_id: userId, p_tool_id: toolId, p_level: newLevel });
-            if (error) throw error;
-            const finalLicenses = data.licenses;
-            setAllUsers(prev => prev.map(u => u.id === userId ? { ...u, licenses: finalLicenses } : u));
-            setSelectedUser(prev => prev?.id === userId ? { ...prev, licenses: finalLicenses } : prev);
+            const data = await setUserToolLicense({
+                userId,
+                toolId,
+                level: newLevel,
+                expiresAt: customExpiresAt,
+                useDefaultExpiry,
+            });
+            const finalLicenses = data?.licenses;
+            const updatedLicense = data?.license;
+            const applyLicenseUpdate = (u) => {
+                if (u.id !== userId) return u;
+                const nextToolLicenses = { ...(u.tool_licenses || {}) };
+                if (newLevel === TOOL_ACCESS_LEVELS.NONE) {
+                    delete nextToolLicenses[toolKey];
+                } else if (updatedLicense) {
+                    nextToolLicenses[toolKey] = updatedLicense;
+                } else {
+                    nextToolLicenses[toolKey] = {
+                        ...(nextToolLicenses[toolKey] || {}),
+                        user_id: userId,
+                        tool_id: toolId,
+                        level: newLevel,
+                        expires_at: customExpiresAt !== undefined
+                            ? customExpiresAt
+                            : (useDefaultExpiry === false ? null : (nextToolLicenses[toolKey]?.expires_at ?? null)),
+                    };
+                }
+                return {
+                    ...u,
+                    licenses: finalLicenses ?? u.licenses,
+                    tool_licenses: nextToolLicenses,
+                };
+            };
+
+            setAllUsers(prev => prev.map(applyLicenseUpdate));
+            setSelectedUser(prev => prev ? applyLicenseUpdate(prev) : prev);
+            setExpiryDrafts(prev => {
+                if (!(toolKey in prev)) return prev;
+                const next = { ...prev };
+                delete next[toolKey];
+                return next;
+            });
             if (currentUser && currentUser.id === userId && onProfileUpdate) {
                 onProfileUpdate({ background: true });
             }
@@ -226,6 +352,48 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
         } catch (error) {
             console.error('Error updating access level:', error);
             showToast('Failed to update access level: ' + error.message, 'error');
+        } finally {
+            setSavingLicense(false);
+        }
+    };
+
+    const handleRecertifyLicense = async (userId, toolId) => {
+        const userToUpdate = allUsers.find(u => u.id === userId);
+        if (!userToUpdate) return;
+
+        const toolKey = String(toolId);
+        setSavingLicense(true);
+        try {
+            const data = await recertifyUserToolLicense(userId, toolId);
+            const updatedLicense = data?.license;
+            const applyRecertify = (u) => {
+                if (u.id !== userId) return u;
+                const nextToolLicenses = { ...(u.tool_licenses || {}) };
+                if (updatedLicense) {
+                    nextToolLicenses[toolKey] = updatedLicense;
+                }
+                return {
+                    ...u,
+                    tool_licenses: nextToolLicenses,
+                };
+            };
+
+            setAllUsers(prev => prev.map(applyRecertify));
+            setSelectedUser(prev => prev ? applyRecertify(prev) : prev);
+            setExpiryDrafts(prev => {
+                if (!(toolKey in prev)) return prev;
+                const next = { ...prev };
+                delete next[toolKey];
+                return next;
+            });
+            if (currentUser && currentUser.id === userId && onProfileUpdate) {
+                onProfileUpdate({ background: true });
+            }
+
+            showToast('License recertified for 1 year.', 'success');
+        } catch (error) {
+            console.error('Error recertifying license:', error);
+            showToast('Failed to recertify license: ' + error.message, 'error');
         } finally {
             setSavingLicense(false);
         }
@@ -660,7 +828,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
 
                                         <div className="flex items-center justify-between gap-2 bg-gray-50/80 dark:bg-gray-900/40 px-3 py-2 rounded-lg border border-gray-100 dark:border-gray-700/70">
                                             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Equipment:</span>
-                                            <LicensePills licenses={u.licenses} />
+                                            <LicensePills licenses={u.licenses} toolLicenses={u.tool_licenses} />
                                         </div>
 
                                         <div className="flex gap-2">
@@ -778,7 +946,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                     )}
                                                 </td>
                                                 <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70">
-                                                    <LicensePills licenses={u.licenses} />
+                                                    <LicensePills licenses={u.licenses} toolLicenses={u.tool_licenses} />
                                                 </td>
                                                 <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
                                                     <button
@@ -971,12 +1139,34 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                     ) : (
                                         <ul aria-label="Equipment licenses" className="space-y-2.5 lg:max-h-96 lg:overflow-y-auto lg:pr-1 custom-scroll">
                                             {visibleEquipment.map(({ tool, currentLevel }) => {
+                                                const toolKey = String(tool.id);
+                                                const licenseRecord = selectedUser.tool_licenses?.[toolKey] || (currentLevel !== TOOL_ACCESS_LEVELS.NONE ? { level: currentLevel } : null);
+                                                const licenseStatus = currentLevel !== TOOL_ACCESS_LEVELS.NONE ? getLicenseStatus(licenseRecord) : null;
+                                                const savedExpiryDate = formatExpiryDate(licenseStatus?.expiresAt);
+                                                const draftExpiryDate = expiryDrafts[toolKey] !== undefined ? expiryDrafts[toolKey] : savedExpiryDate;
+                                                const canManage = canManageTool(tool);
+                                                const showRecertify = canManage && currentLevel !== TOOL_ACCESS_LEVELS.NONE && (
+                                                    Boolean(licenseStatus?.expiresAt) ||
+                                                    currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 ||
+                                                    currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3
+                                                );
+                                                const applyTier = (nextLevel) => {
+                                                    const draft = expiryDrafts[toolKey];
+                                                    if (nextLevel === TOOL_ACCESS_LEVELS.NONE || draft === undefined) {
+                                                        handleSetAccessLevel(selectedUser.id, tool.id, nextLevel);
+                                                    } else if (draft) {
+                                                        handleSetAccessLevel(selectedUser.id, tool.id, nextLevel, `${draft}T23:59:59Z`, false);
+                                                    } else {
+                                                        handleSetAccessLevel(selectedUser.id, tool.id, nextLevel, null, false);
+                                                    }
+                                                };
+
                                                 return (
                                                     <li
                                                         key={tool.id}
                                                         className="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30 space-y-2"
                                                     >
-                                                        <div className="flex justify-between items-start gap-2">
+                                                        <div className="flex flex-wrap justify-between items-start gap-2">
                                                             <div className="min-w-0">
                                                                 <span className="font-semibold text-sm text-gray-800 dark:text-gray-200">
                                                                     {tool.name}
@@ -985,11 +1175,34 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                     ({tool.category})
                                                                 </span>
                                                             </div>
-                                                            {!tool.license_req && (
-                                                                <span className="shrink-0 text-[11px] font-semibold text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded">
-                                                                    Open Access
-                                                                </span>
-                                                            )}
+                                                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                                {licenseStatus && (
+                                                                    licenseStatus.isExpired ? (
+                                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
+                                                                            <Icon className="fas fa-exclamation-circle text-[10px]" />
+                                                                            Expired{licenseStatus.level === TOOL_ACCESS_LEVELS.LEVEL_3 ? ' → Level II' : ''}
+                                                                        </span>
+                                                                    ) : licenseStatus.isExpiringSoon ? (
+                                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
+                                                                            <Icon className="fas fa-clock text-[10px]" />
+                                                                            Expiring in {licenseStatus.daysRemaining}d
+                                                                        </span>
+                                                                    ) : licenseStatus.expiresAt ? (
+                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 tabular-nums">
+                                                                            Exp {savedExpiryDate}
+                                                                        </span>
+                                                                    ) : (
+                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+                                                                            No expiry
+                                                                        </span>
+                                                                    )
+                                                                )}
+                                                                {!tool.license_req && (
+                                                                    <span className="shrink-0 text-[11px] font-semibold text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded">
+                                                                        Open Access
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         </div>
 
                                                         {/* 4-Option Segmented Control */}
@@ -998,7 +1211,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                 type="button"
                                                                 disabled={savingLicense}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.NONE}
-                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.NONE)}
+                                                                onClick={() => applyTier(TOOL_ACCESS_LEVELS.NONE)}
                                                                 className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.NONE ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
                                                                 title="No access granted"
                                                             >
@@ -1008,7 +1221,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                 type="button"
                                                                 disabled={savingLicense}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1}
-                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_1)}
+                                                                onClick={() => applyTier(TOOL_ACCESS_LEVELS.LEVEL_1)}
                                                                 className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-amber-50 dark:hover:bg-amber-900/20'}`}
                                                                 title="Level I: Undergoing training (No booking permitted)"
                                                             >
@@ -1019,7 +1232,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                 type="button"
                                                                 disabled={savingLicense}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2}
-                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_2)}
+                                                                onClick={() => applyTier(TOOL_ACCESS_LEVELS.LEVEL_2)}
                                                                 className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}
                                                                 title="Level II: Supervised (Booking holds slot tentatively, requires Tool Responsible confirmation)"
                                                             >
@@ -1030,7 +1243,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                 type="button"
                                                                 disabled={savingLicense}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3}
-                                                                onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, TOOL_ACCESS_LEVELS.LEVEL_3)}
+                                                                onClick={() => applyTier(TOOL_ACCESS_LEVELS.LEVEL_3)}
                                                                 className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3 ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-green-50 dark:hover:bg-green-900/20'}`}
                                                                 title="Level III: Independent operator (Direct booking permitted)"
                                                             >
@@ -1038,6 +1251,60 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                 Level III
                                                             </button>
                                                         </div>
+
+                                                        {/* Expiry & Recertification Controls */}
+                                                        {currentLevel !== TOOL_ACCESS_LEVELS.NONE && canManage && (
+                                                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+                                                                <label
+                                                                    htmlFor={`license-expiry-${tool.id}`}
+                                                                    className="text-[11px] font-medium text-gray-600 dark:text-gray-400"
+                                                                >
+                                                                    Expiry:
+                                                                </label>
+                                                                <input
+                                                                    id={`license-expiry-${tool.id}`}
+                                                                    type="date"
+                                                                    value={draftExpiryDate}
+                                                                    onChange={(e) => setExpiryDrafts(prev => ({ ...prev, [toolKey]: e.target.value }))}
+                                                                    disabled={savingLicense}
+                                                                    aria-label={`Expiry date for ${tool.name}`}
+                                                                    className="input-field !py-1 !px-2 text-xs w-auto min-w-[130px] max-w-full min-h-[32px]"
+                                                                />
+                                                                {draftExpiryDate && draftExpiryDate !== savedExpiryDate && (
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={savingLicense}
+                                                                        onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, currentLevel, `${draftExpiryDate}T23:59:59Z`, false)}
+                                                                        className="btn btn-primary btn-sm !py-1 !px-2 text-[11px] min-h-[32px]"
+                                                                    >
+                                                                        Set expiry
+                                                                    </button>
+                                                                )}
+                                                                {(licenseStatus?.expiresAt || draftExpiryDate) && (
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={savingLicense}
+                                                                        onClick={() => handleSetAccessLevel(selectedUser.id, tool.id, currentLevel, null, false)}
+                                                                        className="btn btn-secondary btn-sm !py-1 !px-2 text-[11px] min-h-[32px]"
+                                                                        title="Clear expiry date"
+                                                                    >
+                                                                        No expiry
+                                                                    </button>
+                                                                )}
+                                                                {showRecertify && (
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={savingLicense}
+                                                                        onClick={() => handleRecertifyLicense(selectedUser.id, tool.id)}
+                                                                        className="btn btn-outline-primary btn-sm !py-1 !px-2 text-[11px] min-h-[32px] inline-flex items-center gap-1"
+                                                                        title="Extend recertification expiry by 1 year"
+                                                                    >
+                                                                        <Icon className="fas fa-sync-alt text-[10px]" />
+                                                                        Recertify (+1 yr)
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        )}
 
                                                         {/* Helper Description for current level */}
                                                         {currentLevel !== TOOL_ACCESS_LEVELS.NONE && (

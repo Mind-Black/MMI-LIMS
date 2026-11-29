@@ -47,7 +47,24 @@ const DashboardWrapper = ({ session, onLogout }) => {
                     return;
                 }
 
-                setProfile(data);
+                let toolLicensesMap = {};
+                try {
+                    const { data: licenseRows, error: licenseError } = await supabase
+                        .from('user_tool_licenses')
+                        .select('user_id, tool_id, level, granted_at, expires_at, granted_by, updated_at')
+                        .eq('user_id', userId);
+                    if (!licenseError && Array.isArray(licenseRows)) {
+                        toolLicensesMap = Object.fromEntries(
+                            licenseRows.map(row => [String(row.tool_id), row])
+                        );
+                    }
+                } catch {
+                    toolLicensesMap = {};
+                }
+
+                if (isCancelled) return;
+
+                setProfile({ ...data, tool_licenses: toolLicensesMap });
                 setStatus(data.is_approved ? 'ready' : 'pending');
             } catch (err) {
                 if (isCancelled) return;

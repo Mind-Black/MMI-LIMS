@@ -8,6 +8,94 @@ import StatusBadge from './StatusBadge';
 import RateCategoryBadge from './RateCategoryBadge';
 import RatePricingModal from './RatePricingModal';
 
+const QUOTA_FIELDS = [
+    {
+        key: 'max_hours_per_booking',
+        label: 'Max Hours / Booking',
+        step: '0.5',
+        min: '0.5',
+        helper: 'Maximum duration of a single booking (hours).',
+        integer: false,
+        minVal: 0.01,
+        maxVal: 999.99,
+        errorMessage: 'Max hours per booking must be a positive number (up to 999.99).'
+    },
+    {
+        key: 'max_advance_days',
+        label: 'Max Advance Days',
+        step: '1',
+        min: '1',
+        helper: 'How many days ahead users can reserve.',
+        integer: true,
+        minVal: 1,
+        maxVal: 2147483647,
+        errorMessage: 'Max advance days must be a whole number of at least 1.'
+    },
+    {
+        key: 'cooldown_minutes',
+        label: 'User Cooldown (Minutes)',
+        step: '1',
+        min: '0',
+        helper: 'Wait time before the same user can rebook this tool.',
+        integer: true,
+        minVal: 0,
+        maxVal: 2147483647,
+        errorMessage: 'User cooldown must be a whole number of 0 or more minutes.'
+    },
+    {
+        key: 'turnaround_minutes',
+        label: 'Tool Turnaround (Minutes)',
+        step: '1',
+        min: '0',
+        helper: "Buffer gap between any two users' bookings.",
+        integer: true,
+        minVal: 0,
+        maxVal: 2147483647,
+        errorMessage: 'Tool turnaround must be a whole number of 0 or more minutes.'
+    }
+];
+
+const INITIAL_SINGLE_FORM_DATA = {
+    name: '',
+    category: '',
+    customCategory: '',
+    rate_category: 'A',
+    location: '',
+    status: 'up',
+    license_req: true,
+    image_url: '',
+    description: '',
+    primary_responsible_id: '',
+    secondary_responsible_id: '',
+    max_hours_per_booking: '',
+    max_advance_days: '',
+    cooldown_minutes: '',
+    turnaround_minutes: ''
+};
+
+const parseQuotaFields = (source) => {
+    const errors = {};
+    const values = {};
+
+    for (const field of QUOTA_FIELDS) {
+        const raw = source?.[field.key];
+        const trimmed = raw == null ? '' : String(raw).trim();
+        if (trimmed === '') {
+            values[field.key] = null;
+            continue;
+        }
+        const parsed = Number(trimmed);
+        const validType = field.integer ? Number.isInteger(parsed) : Number.isFinite(parsed);
+        if (!validType || parsed < field.minVal || parsed > field.maxVal) {
+            errors[field.key] = field.errorMessage;
+        } else {
+            values[field.key] = field.integer ? parsed : Math.round(parsed * 100) / 100;
+        }
+    }
+
+    return { errors, values };
+};
+
 const AddInfrastructureModal = ({
     isOpen,
     onClose,
@@ -21,8 +109,27 @@ const AddInfrastructureModal = ({
     const { showToast } = useToast();
     const [availableUsers, setAvailableUsers] = useState([]);
 
+    // --- Single Item Form State ---
+    const [formData, setFormData] = useState(INITIAL_SINGLE_FORM_DATA);
+    const [formErrors, setFormErrors] = useState({});
+
+    const resetSingleForm = () => {
+        const defaultAdmin = availableUsers.find(u => u.access_level === 'admin');
+        setFormData({
+            ...INITIAL_SINGLE_FORM_DATA,
+            primary_responsible_id: defaultAdmin ? defaultAdmin.id : ''
+        });
+        setFormErrors({});
+    };
+
+    const handleClose = () => {
+        if (isSubmitting) return;
+        resetSingleForm();
+        onClose();
+    };
+
     // Dialog Focus Trap & Escape handler
-    const dialogRef = useDialogFocus(isOpen, onClose);
+    const dialogRef = useDialogFocus(isOpen, handleClose);
 
     // Categories and locations extracted from existing tools for suggestions
     const existingCategories = useMemo(() => {
@@ -34,22 +141,6 @@ const AddInfrastructureModal = ({
         const set = new Set(existingTools.map(t => t.location).filter(Boolean));
         return Array.from(set).sort();
     }, [existingTools]);
-
-    // --- Single Item Form State ---
-    const [formData, setFormData] = useState({
-        name: '',
-        category: '',
-        customCategory: '',
-        rate_category: 'A',
-        location: '',
-        status: 'up',
-        license_req: true,
-        image_url: '',
-        description: '',
-        primary_responsible_id: '',
-        secondary_responsible_id: ''
-    });
-    const [formErrors, setFormErrors] = useState({});
 
     // Fetch users for Tool Responsible selection
     useEffect(() => {
@@ -120,6 +211,9 @@ const AddInfrastructureModal = ({
             }
         }
 
+        const { errors: quotaErrors } = parseQuotaFields(formData);
+        Object.assign(errors, quotaErrors);
+
         setFormErrors(errors);
         return Object.keys(errors).length === 0;
     };
@@ -133,6 +227,7 @@ const AddInfrastructureModal = ({
         const resolvedCategory = formData.category === '__custom__'
             ? formData.customCategory.trim()
             : formData.category.trim();
+        const { values: quotaValues } = parseQuotaFields(formData);
 
         const payload = {
             name: formData.name.trim(),
@@ -144,15 +239,16 @@ const AddInfrastructureModal = ({
             description: formData.description.trim() || null,
             image_url: formData.image_url.trim() || null,
             primary_responsible_id: formData.primary_responsible_id || null,
-            secondary_responsible_id: formData.secondary_responsible_id || null
+            secondary_responsible_id: formData.secondary_responsible_id || null,
+            ...quotaValues
         };
 
         try {
-            // Attempt insertion with responsible IDs, rate_category, and image_url
+            // Attempt insertion with responsible IDs, rate_category, image_url, and booking quotas
             const { data, error } = await supabase
                 .from('tools')
                 .insert([payload])
-                .select('id, name, category, rate_category, status, location, license_req, description, image_url, primary_responsible_id, secondary_responsible_id')
+                .select('id, name, category, rate_category, status, location, license_req, description, image_url, primary_responsible_id, secondary_responsible_id, max_hours_per_booking, max_advance_days, cooldown_minutes, turnaround_minutes')
                 .single();
 
             if (error) throw error;
@@ -169,6 +265,7 @@ const AddInfrastructureModal = ({
             if (onSuccess) {
                 onSuccess(enrichedData);
             }
+            resetSingleForm();
             onClose();
         } catch (err) {
             console.error('Error creating infrastructure:', err);
@@ -285,7 +382,7 @@ const AddInfrastructureModal = ({
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={handleClose}
                         aria-label="Close dialog"
                         className="btn-icon shrink-0"
                     >
@@ -496,6 +593,50 @@ const AddInfrastructureModal = ({
                                 </select>
                             </div>
 
+                            {/* Booking Rules & Quotas (Optional) */}
+                            <div className="md:col-span-2 space-y-3 p-3.5 bg-slate-50/80 dark:bg-gray-900/40 rounded-lg border border-gray-200 dark:border-gray-700">
+                                <div>
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                                        <Icon className="fas fa-sliders-h text-blue-600 dark:text-blue-400 text-xs" />
+                                        Booking Rules &amp; Quotas (Optional)
+                                    </h4>
+                                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                        Leave any field blank for no limit. Admins and Tool Responsibles bypass quotas.
+                                    </p>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {QUOTA_FIELDS.map((field) => {
+                                        const error = formErrors[field.key];
+                                        return (
+                                            <div key={field.key}>
+                                                <label
+                                                    htmlFor={`infra-${field.key}`}
+                                                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                                                >
+                                                    {field.label}
+                                                </label>
+                                                <input
+                                                    id={`infra-${field.key}`}
+                                                    type="number"
+                                                    step={field.step}
+                                                    min={field.min}
+                                                    placeholder="No limit"
+                                                    value={formData[field.key]}
+                                                    onChange={(e) => handleInputChange(field.key, e.target.value)}
+                                                    aria-invalid={Boolean(error)}
+                                                    className={`input-field ${error ? 'border-red-500' : ''}`}
+                                                />
+                                                {error ? (
+                                                    <p className="text-xs text-red-500 mt-1">{error}</p>
+                                                ) : (
+                                                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{field.helper}</p>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
                             {/* Image URL */}
                             <div className="md:col-span-2">
                                 <label htmlFor="infra-image" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -538,7 +679,7 @@ const AddInfrastructureModal = ({
                         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-gray-700">
                             <button
                                 type="button"
-                                onClick={onClose}
+                                onClick={handleClose}
                                 disabled={isSubmitting}
                                 className="btn btn-secondary text-sm w-full sm:w-auto justify-center"
                             >
@@ -718,7 +859,7 @@ const AddInfrastructureModal = ({
                         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-gray-700">
                             <button
                                 type="button"
-                                onClick={onClose}
+                                onClick={handleClose}
                                 disabled={isSubmitting}
                                 className="btn btn-secondary text-sm w-full sm:w-auto justify-center"
                             >

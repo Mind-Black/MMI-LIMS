@@ -1,5 +1,5 @@
 import {fetchBookingWindow} from '../services/availability';
-import { createBookings, updateBookingGroup, cancelBookingGroup } from '../services/bookings';
+import { createBookings, updateBookingGroup, cancelBookingGroup, finishBookingEarly } from '../services/bookings';
 import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
 import Icon from './Icon';
 import { supabase } from '../supabaseClient';
@@ -11,7 +11,8 @@ import {
     addDays,
     isBookingPast,
     isBookingInProgress,
-    getVilniusNow
+    getVilniusNow,
+    getRoundedEarlyEndSlot
 } from '../utils/bookingUtils';
 import ConfirmModal from './ConfirmModal';
 import RatePricingModal from './RatePricingModal';
@@ -125,6 +126,9 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
     const [bookingIdToCancel, setBookingIdToCancel] = useState(null);
     const [sendCancellationMessage, setSendCancellationMessage] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
+    const [finishEarlyTarget, setFinishEarlyTarget] = useState(null);
+    const [notifyLicensedOnFinishEarly, setNotifyLicensedOnFinishEarly] = useState(false);
+    const [isFinishingEarly, setIsFinishingEarly] = useState(false);
     const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
     const [isTutorialOpen, setIsTutorialOpen] = useState(false);
 
@@ -595,6 +599,60 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
             setConfirmModalOpen(false);
             setBookingIdToCancel(null);
             cancelCallbackRef.current = null;
+        }
+    };
+
+    const initiateFinishEarly = (booking) => {
+        const slotInfo = getRoundedEarlyEndSlot(booking);
+        if (!slotInfo) {
+            showToast('This booking is already in its final 30-minute slot.', 'info');
+            return;
+        }
+        setNotifyLicensedOnFinishEarly(false);
+        setFinishEarlyTarget({ booking, slotInfo });
+    };
+
+    const handleConfirmFinishEarly = async () => {
+        if (!finishEarlyTarget) return;
+
+        setIsFinishingEarly(true);
+        const { booking } = finishEarlyTarget;
+        const oldIds = Array.isArray(booking.ids) && booking.ids.length > 0
+            ? booking.ids
+            : (booking.id != null ? [booking.id] : []);
+
+        try {
+            querySeqRef.current++; // Invalidate in-flight background reads
+            const result = await finishBookingEarly(oldIds, notifyLicensedOnFinishEarly);
+            const replaceGroup = prev => [
+                ...prev.filter(b => !oldIds.includes(b.id)),
+                ...(result?.booking ? [result.booking] : [])
+            ];
+
+            setBookings(replaceGroup);
+            setUserBookings(replaceGroup);
+            setAdminBookings(prev => (prev.some(b => oldIds.includes(b.id)) ? replaceGroup(prev) : prev));
+
+            if (result?.cancellation_event_id) {
+                supabase.functions
+                    .invoke('notify-cancellation', {
+                        body: { cancellationEventId: result.cancellation_event_id }
+                    })
+                    .catch(err => console.error('Error invoking notify-cancellation:', err));
+            }
+
+            showToast(
+                `Session finished early. Freed ${result.released_from} – ${result.released_until}.`,
+                'success'
+            );
+            await fetchData(true, true);
+        } catch (error) {
+            console.error('Error finishing booking early:', error);
+            showToast('Failed to finish session early: ' + (error.message || 'Unknown error'), 'error');
+        } finally {
+            setIsFinishingEarly(false);
+            setFinishEarlyTarget(null);
+            setNotifyLicensedOnFinishEarly(false);
         }
     };
 
@@ -1169,6 +1227,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                     onCancel={initiateCancel}
                                                     onUpdate={handleUpdateBooking}
                                                     onEdit={handleBookingClick}
+                                                    onFinishEarly={initiateFinishEarly}
                                                 />
                                             </div>
                                         </div>
@@ -1349,10 +1408,26 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 onConfirm={handleConfirmCancel}
                 onCancel={() => { setConfirmModalOpen(false); setBookingIdToCancel(null); cancelCallbackRef.current = null; }}
                 showCheckbox={true}
-                checkboxLabel="Send cancellation message to licensed users"
+                checkboxLabel="Also notify all licensed users (slot watchers are notified automatically)"
                 isCheckboxChecked={sendCancellationMessage}
                 onCheckboxChange={setSendCancellationMessage}
                 isLoading={isCancelling}
+            />
+
+            <ConfirmModal
+                isOpen={Boolean(finishEarlyTarget)}
+                title="Finish Session Early"
+                message={finishEarlyTarget
+                    ? `Your ${finishEarlyTarget.booking.tool_name} booking will be truncated to ${finishEarlyTarget.slotInfo.newEndTime} (${finishEarlyTarget.slotInfo.releasedMinutes} min freed: ${finishEarlyTarget.slotInfo.newEndTime} – ${finishEarlyTarget.slotInfo.oldEndTime}), and slot watchers for that day will be notified automatically.`
+                    : ''
+                }
+                onConfirm={handleConfirmFinishEarly}
+                onCancel={() => { setFinishEarlyTarget(null); setNotifyLicensedOnFinishEarly(false); }}
+                showCheckbox={true}
+                checkboxLabel="Also notify all licensed users (slot watchers are notified automatically)"
+                isCheckboxChecked={notifyLicensedOnFinishEarly}
+                onCheckboxChange={setNotifyLicensedOnFinishEarly}
+                isLoading={isFinishingEarly}
             />
 
             {/* Rate & Pricing Guide Modal */}

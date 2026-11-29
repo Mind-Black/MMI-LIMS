@@ -41,6 +41,8 @@ export interface cancellation_events {
  notified: boolean;
  notified_at: string | null;
  created_at: string;
+ notify_licensed: boolean;
+ event_type: string;
 }
 export interface email_logs {
  id: string;
@@ -182,6 +184,13 @@ export interface profiles {
  job_title: string | null;
  is_super_admin: boolean;
 }
+export interface slot_watches {
+ id: number;
+ user_id: string;
+ tool_id: number;
+ watch_date: string;
+ created_at: string;
+}
 export interface tools {
  id: number;
  name: string;
@@ -198,6 +207,10 @@ export interface tools {
  ms_bookings_email: string | null;
  ms_bookings_service_id: string | null;
  ms_bookings_sync_enabled: boolean;
+ max_hours_per_booking: number | null;
+ max_advance_days: number | null;
+ cooldown_minutes: number | null;
+ turnaround_minutes: number | null;
 }
 export interface training_requests {
  id: number;
@@ -234,6 +247,15 @@ export interface user_invitations {
  last_sent_at: string;
  accepted_at: string | null;
  created_at: string;
+}
+export interface user_tool_licenses {
+ user_id: string;
+ tool_id: number;
+ level: string;
+ granted_at: string;
+ expires_at: string | null;
+ granted_by: string | null;
+ updated_at: string;
 }
 export interface RpcArgs {
  cancel_booking_group: {p_ids: number[]; p_notify_users: boolean};

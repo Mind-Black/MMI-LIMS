@@ -4,6 +4,8 @@ import StatusBadge from './StatusBadge';
 import RateCategoryBadge from './RateCategoryBadge';
 import RatePricingModal from './RatePricingModal';
 import {
+    checkBookingEligibility,
+    getLicenseStatus,
     getToolAccessLevel,
     isToolResponsibleUser,
     TOOL_ACCESS_LEVELS
@@ -88,7 +90,29 @@ const ToolResponsibleBadge = ({ responsible }) => {
     );
 };
 
-const AccessLevelBadge = ({ level, licenseReq }) => {
+const getToolLicenseRecord = (profile, toolId) =>
+    profile?.tool_licenses?.[toolId] || profile?.tool_licenses?.[String(toolId)];
+
+const getToolAuthorization = (tool, profile) => {
+    const isAdmin = profile?.access_level === 'admin';
+    if (isAdmin || !tool?.license_req) {
+        return { canBook: true, isExpiredLevel2: false, reason: null };
+    }
+    const effectiveProfile = profile?.is_approved === undefined
+        ? { ...profile, is_approved: true }
+        : profile;
+    const eligibility = checkBookingEligibility(
+        tool.status === 'up' ? tool : { ...tool, status: 'up' },
+        effectiveProfile
+    );
+    return {
+        canBook: Boolean(eligibility.canBook),
+        isExpiredLevel2: Boolean(eligibility.isExpired && eligibility.rawLevel === TOOL_ACCESS_LEVELS.LEVEL_2),
+        reason: eligibility.reason || null,
+    };
+};
+
+const AccessLevelBadge = ({ level, licenseReq, licenseRecord }) => {
     if (!licenseReq) {
         return (
             <span className="text-emerald-700 dark:text-emerald-300 text-xs font-bold bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap">
@@ -97,23 +121,63 @@ const AccessLevelBadge = ({ level, licenseReq }) => {
         );
     }
 
-    switch (level) {
+    const status = getLicenseStatus(licenseRecord || { level });
+    const resolvedLevel = status.level !== TOOL_ACCESS_LEVELS.NONE ? status.level : level;
+    const expiringSuffix = status.isExpiringSoon && status.daysRemaining != null
+        ? ` · Exp ${status.daysRemaining}d`
+        : '';
+    const expiringTitle = status.isExpiringSoon && status.daysRemaining != null
+        ? `License expires in ${status.daysRemaining} day${status.daysRemaining === 1 ? '' : 's'}. Contact Tool Responsible for recertification.`
+        : undefined;
+
+    if (status.isExpired && resolvedLevel === TOOL_ACCESS_LEVELS.LEVEL_3) {
+        return (
+            <span
+                title="Your Level III annual safety recertification has expired. Bookings require Tool Responsible confirmation until recertified."
+                className="text-amber-800 dark:text-amber-300 font-bold inline-flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/30 border border-amber-300/80 dark:border-amber-700/70 px-2 py-0.5 rounded-full whitespace-nowrap"
+            >
+                <Icon className="fas fa-exclamation-triangle text-[11px]" /> Level III (Expired → Level II)
+            </span>
+        );
+    }
+
+    if (status.isExpired && resolvedLevel === TOOL_ACCESS_LEVELS.LEVEL_2) {
+        return (
+            <span
+                title="Your Level II license has expired. Contact the Tool Responsible for recertification."
+                className="text-rose-700 dark:text-rose-300 font-bold inline-flex items-center gap-1 text-xs bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800/70 px-2 py-0.5 rounded-full whitespace-nowrap"
+            >
+                <Icon className="fas fa-exclamation-circle text-[11px]" /> Level II (Expired)
+            </span>
+        );
+    }
+
+    switch (resolvedLevel) {
         case TOOL_ACCESS_LEVELS.LEVEL_3:
             return (
-                <span className="text-emerald-700 dark:text-emerald-300 font-bold inline-flex items-center gap-1 text-xs bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full whitespace-nowrap">
-                    <Icon className="fas fa-award text-[11px]" /> Level III: Licensed
+                <span
+                    title={expiringTitle}
+                    className="text-emerald-700 dark:text-emerald-300 font-bold inline-flex items-center gap-1 text-xs bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full whitespace-nowrap"
+                >
+                    <Icon className="fas fa-award text-[11px]" /> Level III: Licensed{expiringSuffix}
                 </span>
             );
         case TOOL_ACCESS_LEVELS.LEVEL_2:
             return (
-                <span className="text-blue-700 dark:text-blue-300 font-bold inline-flex items-center gap-1 text-xs bg-blue-50 dark:bg-blue-900/25 border border-blue-200/70 dark:border-blue-800/60 px-2 py-0.5 rounded-full whitespace-nowrap">
-                    <Icon className="fas fa-user-check text-[11px]" /> Level II: Supervised
+                <span
+                    title={expiringTitle}
+                    className="text-blue-700 dark:text-blue-300 font-bold inline-flex items-center gap-1 text-xs bg-blue-50 dark:bg-blue-900/25 border border-blue-200/70 dark:border-blue-800/60 px-2 py-0.5 rounded-full whitespace-nowrap"
+                >
+                    <Icon className="fas fa-user-check text-[11px]" /> Level II: Supervised{expiringSuffix}
                 </span>
             );
         case TOOL_ACCESS_LEVELS.LEVEL_1:
             return (
-                <span className="text-amber-700 dark:text-amber-300 font-bold inline-flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/25 border border-amber-200/70 dark:border-amber-800/60 px-2 py-0.5 rounded-full whitespace-nowrap">
-                    <Icon className="fas fa-user-graduate text-[11px]" /> Level I: In Training
+                <span
+                    title={expiringTitle}
+                    className="text-amber-700 dark:text-amber-300 font-bold inline-flex items-center gap-1 text-xs bg-amber-50 dark:bg-amber-900/25 border border-amber-200/70 dark:border-amber-800/60 px-2 py-0.5 rounded-full whitespace-nowrap"
+                >
+                    <Icon className="fas fa-user-graduate text-[11px]" /> Level I: In Training{expiringSuffix}
                 </span>
             );
         default:
@@ -256,9 +320,12 @@ const ToolPendingActionsSection = ({
 const ToolGridCard = ({
     tool,
     level,
+    licenseRecord,
     isAdmin,
     isResponsible,
     canBook,
+    isExpiredLevel2,
+    eligibilityReason,
     pendingCount,
     toolPendingReqs,
     toolPendingBookings,
@@ -314,7 +381,7 @@ const ToolGridCard = ({
 
                     <div className="mt-3 flex items-center justify-between gap-2">
                         <span className="text-xs text-gray-500 dark:text-gray-400">Access:</span>
-                        <AccessLevelBadge level={level} licenseReq={tool.license_req} />
+                        <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} />
                     </div>
 
                     {/* Tool Responsible snippet */}
@@ -410,6 +477,16 @@ const ToolGridCard = ({
                                 In Training
                             </button>
                         )}
+                        {!canBook && isExpiredLevel2 && (
+                            <button
+                                type="button"
+                                disabled
+                                className="btn btn-secondary btn-sm py-1 px-2.5 text-xs opacity-75 cursor-not-allowed text-rose-700 dark:text-rose-300"
+                                title={eligibilityReason || 'Your Level II license has expired. Contact the Tool Responsible for recertification.'}
+                            >
+                                Recertification Needed
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
@@ -486,11 +563,12 @@ const ToolSection = ({
             <div className="lg:hidden divide-y dark:divide-gray-700">
                 {sortedTools.map(tool => {
                     const level = getToolAccessLevel(profile, tool.id);
+                    const licenseRecord = getToolLicenseRecord(profile, tool.id);
+                    const { canBook, isExpiredLevel2, reason: eligibilityReason } = getToolAuthorization(tool, profile);
                     const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
                     const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
                     const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
                     const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
-                    const canBook = isAdmin || !tool.license_req || level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
                     const isExpanded = expandedToolId === tool.id;
                     const theme = statusTheme[tool.status] || statusTheme.up;
 
@@ -528,7 +606,7 @@ const ToolSection = ({
 
                             <div className="flex items-center justify-between gap-2 text-sm">
                                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Access:</span>
-                                <AccessLevelBadge level={level} licenseReq={tool.license_req} />
+                                <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} />
                             </div>
 
                             <div className="bg-gray-50/80 dark:bg-gray-900/40 p-2.5 rounded-lg border dark:border-gray-700/70">
@@ -623,6 +701,17 @@ const ToolSection = ({
                                         <Icon className="fas fa-user-graduate" /> In Training
                                     </button>
                                 )}
+
+                                {!canBook && isExpiredLevel2 && (
+                                    <button
+                                        type="button"
+                                        disabled
+                                        className="btn btn-secondary btn-sm min-h-[44px] opacity-75 cursor-not-allowed text-rose-700 dark:text-rose-300 flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5"
+                                        title={eligibilityReason || 'Your Level II license has expired. Contact the Tool Responsible for recertification.'}
+                                    >
+                                        <Icon className="fas fa-exclamation-circle" /> Recertification Needed
+                                    </button>
+                                )}
                             </div>
                         </article>
                     );
@@ -634,20 +723,24 @@ const ToolSection = ({
                 <div className="hidden lg:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-4">
                     {sortedTools.map(tool => {
                         const level = getToolAccessLevel(profile, tool.id);
+                        const licenseRecord = getToolLicenseRecord(profile, tool.id);
+                        const { canBook, isExpiredLevel2, reason: eligibilityReason } = getToolAuthorization(tool, profile);
                         const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
                         const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
                         const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
                         const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
-                        const canBook = isAdmin || !tool.license_req || level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
 
                         return (
                             <ToolGridCard
                                 key={tool.id}
                                 tool={tool}
                                 level={level}
+                                licenseRecord={licenseRecord}
                                 isAdmin={isAdmin}
                                 isResponsible={isResponsible}
                                 canBook={canBook}
+                                isExpiredLevel2={isExpiredLevel2}
+                                eligibilityReason={eligibilityReason}
                                 pendingCount={pendingCount}
                                 toolPendingReqs={toolPendingReqs}
                                 toolPendingBookings={toolPendingBookings}
@@ -743,11 +836,12 @@ const ToolSection = ({
                         <tbody>
                             {sortedTools.map(tool => {
                                 const level = getToolAccessLevel(profile, tool.id);
+                                const licenseRecord = getToolLicenseRecord(profile, tool.id);
+                                const { canBook, isExpiredLevel2, reason: eligibilityReason } = getToolAuthorization(tool, profile);
                                 const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
                                 const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
                                 const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
                                 const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
-                                const canBook = isAdmin || !tool.license_req || level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
                                 const isExpanded = expandedToolId === tool.id;
                                 const theme = statusTheme[tool.status] || statusTheme.up;
 
@@ -828,7 +922,7 @@ const ToolSection = ({
                                                 )}
                                             </td>
                                             <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
-                                                <AccessLevelBadge level={level} licenseReq={tool.license_req} />
+                                                <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} />
                                             </td>
                                             <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
                                                 <div className="inline-flex justify-end gap-1.5">
@@ -860,6 +954,16 @@ const ToolSection = ({
                                                             title="Level I users are undergoing training and cannot book"
                                                         >
                                                             In Training
+                                                        </button>
+                                                    )}
+                                                    {!canBook && isExpiredLevel2 && (
+                                                        <button
+                                                            type="button"
+                                                            disabled
+                                                            className="btn btn-secondary btn-sm opacity-75 cursor-not-allowed text-rose-700 dark:text-rose-300"
+                                                            title={eligibilityReason || 'Your Level II license has expired. Contact the Tool Responsible for recertification.'}
+                                                        >
+                                                            Recertification Needed
                                                         </button>
                                                     )}
                                                 </div>
@@ -1037,11 +1141,7 @@ const ToolList = ({
         return map;
     }, [pendingBookings]);
 
-    const isAuthorized = (t) => {
-        if (isAdmin || !t.license_req) return true;
-        const level = getToolAccessLevel(profile, t.id);
-        return level === TOOL_ACCESS_LEVELS.LEVEL_2 || level === TOOL_ACCESS_LEVELS.LEVEL_3;
-    };
+    const isAuthorized = (t) => getToolAuthorization(t, profile).canBook;
 
     const isInTraining = (t) => {
         if (!t.license_req || isAuthorized(t)) return false;
@@ -1056,7 +1156,7 @@ const ToolList = ({
         let userPendingCount = 0;
 
         for (const t of tools) {
-            const auth = isAdmin || !t.license_req || [TOOL_ACCESS_LEVELS.LEVEL_2, TOOL_ACCESS_LEVELS.LEVEL_3].includes(getToolAccessLevel(profile, t.id));
+            const auth = getToolAuthorization(t, profile).canBook;
             if (auth) authorizedCount++;
             else restrictedCount++;
             if (t.status === 'up') operationalCount++;

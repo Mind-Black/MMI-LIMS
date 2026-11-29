@@ -11,9 +11,14 @@ Deno.serve(async req => {
  for(const job of jobs||[]) {
  let failure: string|null=null;
  try {
- const {data:event,error}=await db.from('cancellation_events').select('tool_name,date,time').eq('id',job.event_id).single(); if(error) throw error;
- const tool=escapeHtml(event.tool_name),date=escapeHtml(event.date),time=escapeHtml(event.time);
- const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${Deno.env.get('RESEND_API_KEY')}`,'Content-Type':'application/json','Idempotency-Key':`cancellation-${job.id}`},body:JSON.stringify({from:Deno.env.get('EMAIL_FROM')||'MMI-LIMS <no-reply@lims.gradientfab.com>',to:job.email,subject:`Slot available: ${event.tool_name}`,html:`<p>A slot is available for <strong>${tool}</strong> on ${date} at ${time}.</p><p><a href="${escapeHtml(Deno.env.get('SITE_URL')||'https://mind-black.github.io/MMI-LIMS/')}">Open bookings</a></p>`}),signal:AbortSignal.timeout(15000)});
+ const {data:event,error}=await db.from('cancellation_events').select('tool_name,date,time,end_time,event_type').eq('id',job.event_id).single(); if(error) throw error;
+ const tool=escapeHtml(event.tool_name),date=escapeHtml(event.date),time=escapeHtml(event.time),endTime=escapeHtml(event.end_time);
+ const isEarlyRelease=event.event_type==='early_release';
+ const subject=isEarlyRelease?`Slot opened early: ${event.tool_name}`:`Slot available: ${event.tool_name}`;
+ const summaryHtml=isEarlyRelease
+  ?`A session finished early for <strong>${tool}</strong> on ${date} (${time} – ${endTime} is now open).`
+  :`A slot is available for <strong>${tool}</strong> on ${date} at ${time}.`;
+ const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${Deno.env.get('RESEND_API_KEY')}`,'Content-Type':'application/json','Idempotency-Key':`cancellation-${job.id}`},body:JSON.stringify({from:Deno.env.get('EMAIL_FROM')||'MMI-LIMS <no-reply@lims.gradientfab.com>',to:job.email,subject,html:`<p>${summaryHtml}</p><p><a href="${escapeHtml(Deno.env.get('SITE_URL')||'https://mind-black.github.io/MMI-LIMS/')}">Open bookings</a></p>`}),signal:AbortSignal.timeout(15000)});
  if(!response.ok) throw new Error(`Email provider returned ${response.status}`);
  sentCount++;
  } catch(error) {failure=String(error);failedCount++;}

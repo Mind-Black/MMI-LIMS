@@ -22,6 +22,10 @@ import {
     isSlotInPast,
     getToolAccessLevel,
     isToolResponsibleUser,
+    getLicenseStatus,
+    getRoundedEarlyEndSlot,
+    canFinishBookingEarly,
+    validateToolBookingQuotas,
     TOOL_ACCESS_LEVELS
 } from '../src/utils/bookingUtils.js';
 
@@ -405,4 +409,204 @@ test('groupBookings preserves status and does not merge differing statuses', () 
     assert.strictEqual(confirmedGroup.startTime, '10:00');
     assert.strictEqual(confirmedGroup.endTime, '10:30');
 });
+
+test('getRoundedEarlyEndSlot and canFinishBookingEarly compute 30-min boundary early release and enforce guards', () => {
+    // 2026-07-01 10:15:00 Vilnius (EEST = UTC+3 -> 07:15:00 UTC)
+    const nowAt1015 = new Date(Date.UTC(2026, 6, 1, 7, 15, 0));
+    const activeBooking = {
+        id: 1,
+        status: 'confirmed',
+        date: '2026-07-01',
+        startTime: '09:00',
+        endTime: '12:00',
+        starts_at: new Date(Date.UTC(2026, 6, 1, 6, 0, 0)).toISOString(),
+        ends_at: new Date(Date.UTC(2026, 6, 1, 9, 0, 0)).toISOString()
+    };
+
+    const early = getRoundedEarlyEndSlot(activeBooking, nowAt1015);
+    assert.ok(early);
+    assert.strictEqual(early.newEndTime, '10:30');
+    assert.strictEqual(early.oldEndTime, '12:00');
+    assert.strictEqual(early.releasedMinutes, 90);
+    assert.strictEqual(canFinishBookingEarly(activeBooking, nowAt1015), true);
+
+    // Exact boundary 10:30:00 Vilnius -> rounds strictly after now to 11:00
+    const nowAt1030 = new Date(Date.UTC(2026, 6, 1, 7, 30, 0));
+    const earlyExact = getRoundedEarlyEndSlot(activeBooking, nowAt1030);
+    assert.strictEqual(earlyExact.newEndTime, '11:00');
+    assert.strictEqual(earlyExact.releasedMinutes, 60);
+
+    // Final 30-minute slot (11:30 - 12:00 at 11:40) -> returns null / false
+    const nowAt1140 = new Date(Date.UTC(2026, 6, 1, 8, 40, 0));
+    assert.strictEqual(getRoundedEarlyEndSlot(activeBooking, nowAt1140), null);
+    assert.strictEqual(canFinishBookingEarly(activeBooking, nowAt1140), false);
+
+    // Pending / future / ended bookings cannot finish early
+    assert.strictEqual(canFinishBookingEarly({ ...activeBooking, status: 'pending_approval' }, nowAt1015), false);
+    const nowBeforeStart = new Date(Date.UTC(2026, 6, 1, 5, 45, 0));
+    assert.strictEqual(getRoundedEarlyEndSlot(activeBooking, nowBeforeStart), null);
+    assert.strictEqual(canFinishBookingEarly(activeBooking, nowBeforeStart), false);
+    const nowAfterEnd = new Date(Date.UTC(2026, 6, 1, 9, 5, 0));
+    assert.strictEqual(getRoundedEarlyEndSlot(activeBooking, nowAfterEnd), null);
+});
+
+test('getLicenseStatus evaluates expiry, expiring soon window, and effective level downgrades', () => {
+    const now = new Date('2026-06-01T12:00:00Z');
+
+    // Missing or none
+    assert.strictEqual(getLicenseStatus(null, now).effectiveLevel, TOOL_ACCESS_LEVELS.NONE);
+    assert.strictEqual(getLicenseStatus({ level: 'none' }, now).effectiveLevel, TOOL_ACCESS_LEVELS.NONE);
+
+    // No expiration set (legacy/permanent)
+    const noExp = getLicenseStatus({ level: 'level_3', expires_at: null }, now);
+    assert.strictEqual(noExp.effectiveLevel, 'level_3');
+    assert.strictEqual(noExp.isExpired, false);
+    assert.strictEqual(noExp.isExpiringSoon, false);
+    assert.strictEqual(noExp.daysRemaining, null);
+
+    // Expiring soon (within 30 days)
+    const soon = getLicenseStatus({ level: 'level_3', expires_at: '2026-06-20T12:00:00Z' }, now);
+    assert.strictEqual(soon.effectiveLevel, 'level_3');
+    assert.strictEqual(soon.isExpired, false);
+    assert.strictEqual(soon.isExpiringSoon, true);
+    assert.strictEqual(soon.daysRemaining, 19);
+
+    // Valid beyond 30 days
+    const healthy = getLicenseStatus({ level: 'level_3', expires_at: '2026-12-01T12:00:00Z' }, now);
+    assert.strictEqual(healthy.isExpired, false);
+    assert.strictEqual(healthy.isExpiringSoon, false);
+
+    // Expired Level III downgrades to Level II
+    const expL3 = getLicenseStatus({ level: 'level_3', expires_at: '2026-06-01T12:00:00Z' }, now);
+    assert.strictEqual(expL3.isExpired, true);
+    assert.strictEqual(expL3.effectiveLevel, 'level_2');
+
+    // Expired Level II downgrades to none
+    const expL2 = getLicenseStatus({ level: 'level_2', expires_at: '2026-05-01T00:00:00Z' }, now);
+    assert.strictEqual(expL2.isExpired, true);
+    assert.strictEqual(expL2.effectiveLevel, 'none');
+
+    // Expired Level I remains level_1
+    const expL1 = getLicenseStatus({ level: 'level_1', expires_at: '2026-05-01T00:00:00Z' }, now);
+    assert.strictEqual(expL1.isExpired, true);
+    assert.strictEqual(expL1.effectiveLevel, 'level_1');
+});
+
+test('checkBookingEligibility enforces expired Level III downgrade and expired Level II block', () => {
+    const tool = { id: 1, name: 'Raith EBPG', license_req: true, status: 'up' };
+    const now = new Date('2026-06-01T12:00:00Z');
+
+    const expiredL3Profile = {
+        access_level: 'user',
+        is_approved: true,
+        licenses: { 1: 'level_3' },
+        tool_licenses: {
+            1: { level: 'level_3', expires_at: '2026-05-15T00:00:00Z' }
+        }
+    };
+    const l3Res = checkBookingEligibility(tool, expiredL3Profile, false, now);
+    assert.strictEqual(l3Res.canBook, true);
+    assert.strictEqual(l3Res.level, 'level_2');
+    assert.strictEqual(l3Res.rawLevel, 'level_3');
+    assert.strictEqual(l3Res.isExpired, true);
+    assert.strictEqual(l3Res.requiresConfirmation, true);
+
+    const expiredL2Profile = {
+        access_level: 'user',
+        is_approved: true,
+        licenses: { 1: 'level_2' },
+        tool_licenses: {
+            1: { level: 'level_2', expires_at: '2026-05-15T00:00:00Z' }
+        }
+    };
+    const l2Res = checkBookingEligibility(tool, expiredL2Profile, false, now);
+    assert.strictEqual(l2Res.canBook, false);
+    assert.strictEqual(l2Res.level, 'none');
+    assert.strictEqual(l2Res.rawLevel, 'level_2');
+    assert.strictEqual(l2Res.isExpired, true);
+    assert.strictEqual(l2Res.canApply, false);
+
+    // Admin override bypasses expired license
+    assert.strictEqual(checkBookingEligibility(tool, expiredL2Profile, true, now).canBook, true);
+});
+
+test('validateToolBookingQuotas enforces all 4 rules, exact boundaries, batch interactions, and manager override', () => {
+    const now = new Date(Date.UTC(2026, 6, 1, 9, 0, 0)); // 2026-07-01 12:00 Vilnius
+    const tool = {
+        id: 1,
+        name: 'Raith EBPG',
+        max_hours_per_booking: 2,
+        max_advance_days: 7,
+        cooldown_minutes: 60,
+        turnaround_minutes: 30
+    };
+    const existing = [
+        { id: 10, tool_id: 1, user_id: 'u1', date: '2026-07-02', startTime: '08:00', endTime: '10:00', status: 'confirmed' },
+        { id: 11, tool_id: 1, user_id: 'u2', date: '2026-07-02', startTime: '15:00', endTime: '16:00', status: 'confirmed' },
+        { id: 12, tool_id: 1, user_id: 'u1', date: '2026-07-02', startTime: '18:00', endTime: '19:00', status: 'cancelled' }
+    ];
+
+    // Exact boundaries pass: 2h duration, exactly +7 days advance, 60m cooldown after u1 (11:00..13:00), 30m turnaround after u2 (16:30..17:30)
+    assert.strictEqual(
+        validateToolBookingQuotas(tool, [{ date: '2026-07-02', startTime: '11:00', endTime: '13:00' }], existing, 'u1', false, now).valid,
+        true
+    );
+    assert.strictEqual(
+        validateToolBookingQuotas(tool, [{ date: '2026-07-08', startTime: '10:00', endTime: '12:00' }], existing, 'u1', false, now).valid,
+        true
+    );
+    assert.strictEqual(
+        validateToolBookingQuotas(tool, [{ date: '2026-07-02', startTime: '16:30', endTime: '17:30' }], existing, 'u1', false, now).valid,
+        true
+    );
+    // Adjacent to cancelled booking (18:00..19:00) is allowed
+    assert.strictEqual(
+        validateToolBookingQuotas(tool, [{ date: '2026-07-02', startTime: '19:00', endTime: '20:00' }], existing, 'u1', false, now).valid,
+        true
+    );
+
+    // Violations:
+    // 1. max_hours_per_booking (+0.5h over 2h)
+    const overHours = validateToolBookingQuotas(tool, [{ date: '2026-07-03', startTime: '09:00', endTime: '11:30' }], existing, 'u1', false, now);
+    assert.strictEqual(overHours.valid, false);
+    assert.match(overHours.errors[0], /exceeds the 2h limit/);
+
+    // 2. max_advance_days (+1 day over 7 days)
+    const overDays = validateToolBookingQuotas(tool, [{ date: '2026-07-09', startTime: '09:00', endTime: '10:00' }], existing, 'u1', false, now);
+    assert.strictEqual(overDays.valid, false);
+    assert.match(overDays.errors[0], /more than 7 days/);
+
+    // 3. cooldown_minutes (30m gap for same user u1 fails, while different user u3 passes with 30m turnaround)
+    const cdFail = validateToolBookingQuotas(tool, [{ date: '2026-07-02', startTime: '10:30', endTime: '11:30' }], existing, 'u1', false, now);
+    assert.strictEqual(cdFail.valid, false);
+    assert.match(cdFail.errors[0], /Per-user cooldown/);
+    assert.strictEqual(
+        validateToolBookingQuotas(tool, [{ date: '2026-07-02', startTime: '10:30', endTime: '11:30' }], existing, 'u3', false, now).valid,
+        true
+    );
+
+    // 4. turnaround_minutes (15m gap after u2 fails for u1, and batch violation fails)
+    const taFail = validateToolBookingQuotas(tool, [{ date: '2026-07-02', startTime: '16:15', endTime: '17:00' }], existing, 'u1', false, now);
+    assert.strictEqual(taFail.valid, false);
+    assert.match(taFail.errors[0], /Equipment turnaround/);
+
+    const batchFail = validateToolBookingQuotas(tool, [
+        { date: '2026-07-04', startTime: '09:00', endTime: '10:00' },
+        { date: '2026-07-04', startTime: '10:30', endTime: '11:30' }
+    ], existing, 'u1', false, now);
+    assert.strictEqual(batchFail.valid, false);
+
+    // Editing own booking ignores its id
+    assert.strictEqual(
+        validateToolBookingQuotas(tool, [{ date: '2026-07-02', startTime: '08:00', endTime: '10:00', ignoredIds: [10] }], existing, 'u1', false, now).valid,
+        true
+    );
+
+    // Manager override bypasses all 4 rules
+    assert.strictEqual(
+        validateToolBookingQuotas(tool, [{ date: '2026-07-15', startTime: '10:00', endTime: '14:00' }], existing, 'u1', true, now).valid,
+        true
+    );
+});
+
 

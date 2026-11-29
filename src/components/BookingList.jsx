@@ -1,11 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import Icon from './Icon';
-import { groupBookings } from '../utils/bookingUtils';
+import {
+    groupBookings,
+    isBookingInProgress,
+    canFinishBookingEarly,
+    isBookingStarted
+} from '../utils/bookingUtils';
 
 const BookingList = ({
     bookings = [],
     onCancel,
     onEdit,
+    onFinishEarly,
     isAdminView = false,
     readOnly = false,
     isFiltered = false,
@@ -80,6 +86,12 @@ const BookingList = ({
                                             <Icon className="fas fa-check text-[9px]" /> Confirmed
                                         </span>
                                     )}
+                                    {isBookingInProgress(b) && b.status === 'confirmed' && (
+                                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-teal-50 dark:bg-teal-900/40 dark:text-teal-300 px-2.5 py-0.5 rounded-full border border-teal-200 dark:border-teal-700">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
+                                            In Progress
+                                        </span>
+                                    )}
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
@@ -105,7 +117,17 @@ const BookingList = ({
                             </div>
 
                             {!readOnly && (
-                                <div className="flex items-center gap-2 shrink-0 self-stretch sm:self-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-gray-800">
+                                <div className="flex items-center gap-2 flex-wrap shrink-0 self-stretch sm:self-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 dark:border-gray-800">
+                                    {onFinishEarly && canFinishBookingEarly(b) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onFinishEarly(b)}
+                                            className="btn btn-sm min-h-[44px] sm:min-h-[38px] flex-1 sm:flex-none justify-center px-3 text-xs flex items-center gap-1.5 cursor-pointer border border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
+                                        >
+                                            <Icon className="fas fa-check-circle text-xs" />
+                                            <span>Finish Early</span>
+                                        </button>
+                                    )}
                                     <button
                                         type="button"
                                         onClick={() => onEdit(b)}
@@ -114,14 +136,16 @@ const BookingList = ({
                                         <Icon className="fas fa-edit text-xs" />
                                         <span>Edit</span>
                                     </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => onCancel(b.ids)}
-                                        className="btn btn-sm min-h-[44px] sm:min-h-[38px] flex-1 sm:flex-none justify-center px-3 text-xs flex items-center gap-1.5 cursor-pointer btn-outline-danger"
-                                    >
-                                        <Icon className={isAdminView ? "fas fa-trash-alt text-xs" : "fas fa-times text-xs"} />
-                                        <span>{isAdminView ? 'Delete' : 'Cancel'}</span>
-                                    </button>
+                                    {(!isBookingStarted(b) || isAdminView) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onCancel(b.ids)}
+                                            className="btn btn-sm min-h-[44px] sm:min-h-[38px] flex-1 sm:flex-none justify-center px-3 text-xs flex items-center gap-1.5 cursor-pointer btn-outline-danger"
+                                        >
+                                            <Icon className={isAdminView ? "fas fa-trash-alt text-xs" : "fas fa-times text-xs"} />
+                                            <span>{isAdminView ? 'Delete' : 'Cancel'}</span>
+                                        </button>
+                                    )}
                                 </div>
                             )}
                         </div>

@@ -1,4 +1,5 @@
 import { fetchBookingWindow } from '../services/availability';
+import { fetchSlotWatches, addSlotWatch, removeSlotWatch } from '../services/bookings';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Icon from './Icon';
 import StatusBadge from './StatusBadge';
@@ -9,6 +10,7 @@ import {
     checkCollision,
     calculateEventLayout,
     checkBookingEligibility,
+    validateToolBookingQuotas,
     formatLocalDate,
     formatDisplayDate,
     getMonday,
@@ -222,6 +224,112 @@ const BookingModal = ({
     }, [availabilityReady, existingBookings, toolWeekBookings, tool.id, weekStartStr, weekEndStr]);
 
     const isResponsible = isAdmin || isToolResponsibleUser(tool, profile);
+    const isQuotaBypassed = isAdminOverride || isResponsible;
+
+    // Slot Watch state for the active tool & displayed week
+    const [slotWatches, setSlotWatches] = useState([]);
+    const [isTogglingWatch, setIsTogglingWatch] = useState(false);
+
+    useEffect(() => {
+        if (!tool?.id || !user?.id) return;
+        let cancelled = false;
+        const loadWatches = async () => {
+            try {
+                const watches = await fetchSlotWatches(tool.id, weekStartStr, weekEndStr);
+                if (!cancelled) {
+                    setSlotWatches(
+                        Array.isArray(watches)
+                            ? watches.filter(w => !w.user_id || w.user_id === user.id)
+                            : []
+                    );
+                }
+            } catch {
+                if (!cancelled) {
+                    setSlotWatches([]);
+                }
+            }
+        };
+        loadWatches();
+        return () => {
+            cancelled = true;
+        };
+    }, [tool?.id, user?.id, weekStartStr, weekEndStr]);
+
+    const watchedDates = useMemo(
+        () => new Set(slotWatches.map(w => w.watch_date).filter(Boolean)),
+        [slotWatches]
+    );
+    const isWatchingSelectedDate = Boolean(formDate && watchedDates.has(formDate));
+    const todayStr = vilniusNow.dateStr;
+    const canWatchSelectedDate = Boolean(
+        user?.id &&
+        tool?.id &&
+        formDate &&
+        formDate >= todayStr &&
+        profile?.is_approved &&
+        (
+            isAdminOverride ||
+            isAdmin ||
+            !tool.license_req ||
+            eligibility.level === TOOL_ACCESS_LEVELS.LEVEL_2 ||
+            eligibility.level === TOOL_ACCESS_LEVELS.LEVEL_3
+        )
+    );
+
+    const handleToggleSlotWatch = async () => {
+        if (!canWatchSelectedDate || isTogglingWatch) return;
+        setIsTogglingWatch(true);
+        try {
+            if (isWatchingSelectedDate) {
+                await removeSlotWatch(user.id, tool.id, formDate);
+                setSlotWatches(prev => prev.filter(w => w.watch_date !== formDate));
+                showToast(`Stopped watching ${formDate} for open slots.`, 'success');
+            } else {
+                const created = await addSlotWatch(user.id, tool.id, formDate);
+                const nextRecord = created && created.watch_date
+                    ? created
+                    : {
+                        id: Date.now(),
+                        user_id: user.id,
+                        tool_id: tool.id,
+                        watch_date: formDate,
+                        created_at: new Date().toISOString()
+                    };
+                setSlotWatches(prev => [...prev.filter(w => w.watch_date !== formDate), nextRecord]);
+                showToast(`Watching ${formDate}. You will be notified if a slot opens.`, 'success');
+            }
+        } catch (err) {
+            console.error('Error toggling slot watch:', err);
+            showToast(err?.message || 'Failed to update slot watch.', 'error');
+        } finally {
+            setIsTogglingWatch(false);
+        }
+    };
+
+    const quotaHints = useMemo(() => {
+        if (!tool) return [];
+        const hints = [];
+        if (tool.max_hours_per_booking != null) {
+            hints.push(`Max ${tool.max_hours_per_booking}h/booking`);
+        }
+        if (tool.max_advance_days != null) {
+            hints.push(`Up to ${tool.max_advance_days}d ahead`);
+        }
+        if (tool.cooldown_minutes != null) {
+            hints.push(`${tool.cooldown_minutes}m user cooldown`);
+        }
+        if (tool.turnaround_minutes != null) {
+            hints.push(`${tool.turnaround_minutes}m turnaround`);
+        }
+        return hints;
+    }, [tool]);
+
+    const quotaBookings = useMemo(() => {
+        const outsideWeek = (existingBookings || []).filter(
+            b => b && String(b.tool_id) === String(tool.id) && (b.date < weekStartStr || b.date > weekEndStr)
+        );
+        return [...allKnownBookings, ...outsideWeek];
+    }, [allKnownBookings, existingBookings, tool.id, weekStartStr, weekEndStr]);
 
     const occupiedSlots = useMemo(() => {
         const occupied = new Set();
@@ -829,9 +937,26 @@ const BookingModal = ({
             return;
         }
         if (editingBooking) {
+            const oldIds = editingBooking.ids || [editingBooking.id];
+            const quotaCheck = validateToolBookingQuotas(
+                tool,
+                [{
+                    date: editingBooking.date,
+                    startTime: editingBooking.startTime,
+                    endTime: editingBooking.endTime,
+                    ignoredIds: oldIds
+                }],
+                quotaBookings,
+                user.id,
+                isQuotaBypassed
+            );
+            if (!quotaCheck.valid) {
+                showToast(quotaCheck.errors[0], 'error');
+                return;
+            }
+
             setIsSubmitting(true);
             try {
-                const oldIds = editingBooking.ids || [editingBooking.id];
                 const updateData = {
                     ...editingBooking,
                     project: selectedProject
@@ -900,6 +1025,18 @@ const BookingModal = ({
             const hasCollision = newBookings.some(newB => checkCollision(newB, allKnownBookings));
             if (hasCollision) {
                 showToast('One or more selected slots are already booked.', 'error');
+                return;
+            }
+
+            const quotaCheck = validateToolBookingQuotas(
+                tool,
+                ranges,
+                quotaBookings,
+                user.id,
+                isQuotaBypassed
+            );
+            if (!quotaCheck.valid) {
+                showToast(quotaCheck.errors[0], 'error');
                 return;
             }
 
@@ -985,8 +1122,61 @@ const BookingModal = ({
                                 </div>
                             </div>
 
-                            {/* Level Notice Banners */}
-                            {eligibility.level === TOOL_ACCESS_LEVELS.LEVEL_2 && (
+                            {/* Tool Rules / Quota Summary Strip */}
+                            {quotaHints.length > 0 && (
+                                <div className="bg-white dark:bg-gray-800 p-2 rounded-lg border border-gray-200 dark:border-gray-700 text-[11px] space-y-1 shadow-2xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-1">
+                                            <Icon className="fas fa-sliders-h text-[10px] text-gray-400" />
+                                            <span>Booking Rules</span>
+                                        </span>
+                                        {isQuotaBypassed && (
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-medium">
+                                                Bypassed (Admin/Responsible)
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1">
+                                        {quotaHints.map(hint => (
+                                            <span
+                                                key={hint}
+                                                className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700/80 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600/70 text-[10px] font-medium"
+                                            >
+                                                {hint}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* License Expiry / Recertification & Level Notice Banners */}
+                            {eligibility.isExpired && eligibility.rawLevel === TOOL_ACCESS_LEVELS.LEVEL_3 && (
+                                <div role="status" className="bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700/60 rounded-lg p-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                                    <Icon className="fas fa-exclamation-triangle text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                                    <span>
+                                        <strong>Level III Recertification Expired:</strong> Your Level III safety recertification expired{eligibility.expiresAt ? ` (${new Date(eligibility.expiresAt).toLocaleDateString()})` : ''}. Bookings will require Tool Responsible confirmation until recertified.
+                                    </span>
+                                </div>
+                            )}
+                            {eligibility.isExpired && eligibility.rawLevel === TOOL_ACCESS_LEVELS.LEVEL_2 && (
+                                <div role="alert" className="bg-rose-50 dark:bg-rose-900/30 border border-rose-300 dark:border-rose-700/60 rounded-lg p-2.5 text-xs text-rose-900 dark:text-rose-200 flex items-start gap-2">
+                                    <Icon className="fas fa-exclamation-circle text-rose-600 dark:text-rose-400 mt-0.5 shrink-0" />
+                                    <span>
+                                        <strong>Level II License Expired:</strong> Your Level II license has expired{eligibility.expiresAt ? ` (${new Date(eligibility.expiresAt).toLocaleDateString()})` : ''} and needs recertification by the Tool Responsible before booking.
+                                    </span>
+                                </div>
+                            )}
+                            {eligibility.isExpiringSoon && !eligibility.isExpired && (
+                                <div role="status" className="bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 rounded-lg p-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                                    <Icon className="fas fa-clock text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                                    <span>
+                                        <strong>Recertification Due Soon:</strong> Your license expires in{' '}
+                                        {eligibility.daysRemaining === 1 ? '1 day' : `${eligibility.daysRemaining ?? 0} days`}
+                                        {eligibility.expiresAt ? ` (${new Date(eligibility.expiresAt).toLocaleDateString()})` : ''}.
+                                    </span>
+                                </div>
+                            )}
+                            {eligibility.level === TOOL_ACCESS_LEVELS.LEVEL_2 && !(eligibility.isExpired && eligibility.rawLevel === TOOL_ACCESS_LEVELS.LEVEL_3) && (
                                 <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800/40 rounded-lg p-2.5 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2">
                                     <Icon className="fas fa-info-circle text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                                     <span><strong>Level II:</strong> Reservations are submitted for confirmation by Tool Responsible.</span>
@@ -1043,6 +1233,33 @@ const BookingModal = ({
                                             <Icon className="fas fa-chevron-right text-[9px]" />
                                         </button>
                                     </div>
+                                    {canWatchSelectedDate && (
+                                        <button
+                                            type="button"
+                                            onClick={handleToggleSlotWatch}
+                                            disabled={isTogglingWatch}
+                                            aria-pressed={isWatchingSelectedDate}
+                                            className={`mt-1.5 w-full px-2.5 py-1.5 min-h-[40px] md:min-h-[30px] rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
+                                                isWatchingSelectedDate
+                                                    ? 'bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-100 hover:bg-amber-200/80 dark:hover:bg-amber-900/60'
+                                                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/70'
+                                            }`}
+                                        >
+                                            <Icon
+                                                aria-hidden="true"
+                                                className={`fas fa-bell text-[11px] ${
+                                                    isWatchingSelectedDate
+                                                        ? 'text-amber-600 dark:text-amber-400'
+                                                        : 'text-gray-500 dark:text-gray-400'
+                                                }`}
+                                            />
+                                            <span>
+                                                {isWatchingSelectedDate
+                                                    ? `Watching ${formDate} (Click to stop)`
+                                                    : 'Notify me if a slot opens'}
+                                            </span>
+                                        </button>
+                                    )}
                                 </div>
 
                                 {/* Start & End Time Selectors */}
@@ -1212,6 +1429,47 @@ const BookingModal = ({
                             <div className="md:hidden pt-3 border-t dark:border-gray-700 space-y-2">
                                 <div className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center justify-between">
                                     <span>Mobile Day Timeline ({formDate})</span>
+                                    {watchedDates.has(formDate) && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-full">
+                                            <Icon aria-hidden="true" className="fas fa-bell text-[9px]" />
+                                            Watching
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="grid grid-cols-7 gap-1" role="group" aria-label="Week days">
+                                    {weekDates.map((date, idx) => {
+                                        const dateStr = formatDate(date);
+                                        const isSelectedDay = dateStr === formDate;
+                                        const isWatchedDay = watchedDates.has(dateStr);
+                                        return (
+                                            <button
+                                                key={idx}
+                                                type="button"
+                                                onClick={() => handleFormDateChange(dateStr)}
+                                                aria-pressed={isSelectedDay}
+                                                className={`relative py-1.5 px-1 rounded-md border text-center transition-colors cursor-pointer ${
+                                                    isSelectedDay
+                                                        ? 'bg-blue-600 text-white border-blue-700 font-bold'
+                                                        : isToday(date)
+                                                            ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                                                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700'
+                                                }`}
+                                            >
+                                                <div className="text-[9px] uppercase opacity-80">
+                                                    {date.toLocaleDateString('en-US', { weekday: 'narrow' })}
+                                                </div>
+                                                <div className="text-[11px] font-bold leading-tight flex items-center justify-center gap-0.5">
+                                                    <span>{date.getDate()}</span>
+                                                    {isWatchedDay && (
+                                                        <Icon
+                                                            aria-hidden="true"
+                                                            className={`fas fa-bell text-[8px] ${isSelectedDay ? 'text-amber-200' : 'text-amber-500 dark:text-amber-400'}`}
+                                                        />
+                                                    )}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                                 <div ref={mobileTimelineRef} className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-60 overflow-y-auto p-1.5 border dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 modal-scroll">
                                     {timeSlots.map(time => {
@@ -1340,16 +1598,25 @@ const BookingModal = ({
                                     Time
                                 </div>
                                 <div className="flex-1 grid grid-cols-7">
-                                    {weekDates.map((date, idx) => (
-                                        <div key={idx} className={`p-1.5 text-center border-r dark:border-gray-700 last:border-0 ${isToday(date) ? 'bg-blue-50/50 dark:bg-blue-900/20' : ''}`}>
-                                            <div className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-semibold">
-                                                {date.toLocaleDateString('en-US', { weekday: 'short' })}
+                                    {weekDates.map((date, idx) => {
+                                        const dateStr = formatDate(date);
+                                        const isWatched = watchedDates.has(dateStr);
+                                        return (
+                                            <div key={idx} className={`p-1.5 text-center border-r dark:border-gray-700 last:border-0 ${isToday(date) ? 'bg-blue-50/50 dark:bg-blue-900/20' : ''}`}>
+                                                <div className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-semibold">
+                                                    {date.toLocaleDateString('en-US', { weekday: 'short' })}
+                                                </div>
+                                                <div className={`text-xs font-bold mt-0.5 flex items-center justify-center gap-1 ${isToday(date) ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-200'}`}>
+                                                    <span>{date.getDate()}</span>
+                                                    {isWatched && (
+                                                        <span title={`Watching ${dateStr} for open slots`} aria-label={`Watching ${dateStr}`}>
+                                                            <Icon aria-hidden="true" className="fas fa-bell text-[10px] text-amber-500 dark:text-amber-400" />
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
-                                            <div className={`text-xs font-bold mt-0.5 ${isToday(date) ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-200'}`}>
-                                                {date.getDate()}
-                                            </div>
-                                        </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
 
