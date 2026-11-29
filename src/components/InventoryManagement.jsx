@@ -293,6 +293,26 @@ const StorageBadge = ({ condition }) => {
     );
 };
 
+const StorageLocationsList = ({ lots = [] }) => {
+    const activeLots = lots.filter((l) => l.status !== 'depleted' && l.status !== 'disposed');
+    const sourceLots = activeLots.length > 0 ? activeLots : lots;
+    const locations = [...new Set(sourceLots.map((l) => (l.storage_location || '').trim()).filter(Boolean))];
+    if (locations.length === 0) return null;
+    return (
+        <div className="flex flex-wrap gap-1 mt-1">
+            {locations.map((loc) => (
+                <span
+                    key={loc}
+                    className="inline-flex items-center gap-1 text-[11px] text-gray-600 dark:text-gray-300"
+                >
+                    <Icon className="fas fa-map-marker-alt text-[10px] text-gray-400 shrink-0" />
+                    <span>{loc}</span>
+                </span>
+            ))}
+        </div>
+    );
+};
+
 const CustodyChips = ({ checkouts = [], profileMap }) => {
     if (!checkouts || checkouts.length === 0) return null;
     return (
@@ -1999,6 +2019,11 @@ const InventoryManagement = ({ user, profile }) => {
                                                         l.status !== 'disposed' &&
                                                         Number(l.quantity_remaining) > 0
                                                 );
+                                                const returnableCheckoutLot = (item.lots || []).find(
+                                                    (l) =>
+                                                        l.status === 'checked_out' &&
+                                                        (l.checked_out_by === user?.id || responsible)
+                                                );
 
                                                 return (
                                                     <React.Fragment key={item.id}>
@@ -2059,6 +2084,7 @@ const InventoryManagement = ({ user, profile }) => {
 
                                                             <td className="py-3.5 px-4">
                                                                 <StorageBadge condition={item.storage_condition} />
+                                                                <StorageLocationsList lots={item.lots} />
                                                                 <CustodyChips checkouts={summary.activeCheckouts} profileMap={profileMap} />
                                                             </td>
 
@@ -2105,6 +2131,16 @@ const InventoryManagement = ({ user, profile }) => {
                                                                             className="btn btn-sm btn-outline-primary inline-flex items-center gap-1 text-xs"
                                                                         >
                                                                             <Icon className="fas fa-arrow-right text-xs" /> Check Out
+                                                                        </button>
+                                                                    )}
+
+                                                                    {returnableCheckoutLot && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleOpenActionModal('return', item, returnableCheckoutLot)}
+                                                                            className="btn btn-sm bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1 text-xs"
+                                                                        >
+                                                                            <Icon className="fas fa-undo text-xs" /> Return
                                                                         </button>
                                                                     )}
 
@@ -2172,6 +2208,11 @@ const InventoryManagement = ({ user, profile }) => {
                                             l.status !== 'disposed' &&
                                             Number(l.quantity_remaining) > 0
                                     );
+                                    const returnableCheckoutLot = (item.lots || []).find(
+                                        (l) =>
+                                            l.status === 'checked_out' &&
+                                            (l.checked_out_by === user?.id || responsible)
+                                    );
 
                                     return (
                                         <div key={item.id} className="card p-4 space-y-3">
@@ -2235,7 +2276,10 @@ const InventoryManagement = ({ user, profile }) => {
                                                         <NearestExpiryBadge summary={summary} />
                                                     </div>
                                                 </div>
-                                                <StorageBadge condition={item.storage_condition} />
+                                                <div className="flex flex-col items-end gap-1">
+                                                    <StorageBadge condition={item.storage_condition} />
+                                                    <StorageLocationsList lots={item.lots} />
+                                                </div>
                                             </div>
 
                                             <CustodyChips checkouts={summary.activeCheckouts} profileMap={profileMap} />
@@ -2265,6 +2309,16 @@ const InventoryManagement = ({ user, profile }) => {
                                                         className="btn btn-sm btn-outline-primary flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5"
                                                     >
                                                         <Icon className="fas fa-arrow-right text-xs" /> Check Out
+                                                    </button>
+                                                )}
+
+                                                {returnableCheckoutLot && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenActionModal('return', item, returnableCheckoutLot)}
+                                                        className="btn btn-sm bg-emerald-600 hover:bg-emerald-700 text-white flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5"
+                                                    >
+                                                        <Icon className="fas fa-undo text-xs" /> Return
                                                     </button>
                                                 )}
 

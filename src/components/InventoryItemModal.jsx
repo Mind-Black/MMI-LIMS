@@ -12,7 +12,8 @@ import {
 import {
     createInventoryItem,
     updateInventoryItem,
-    archiveInventoryItem
+    archiveInventoryItem,
+    updateInventoryLot
 } from '../services/inventory';
 
 const HAZARD_ICONS = {
@@ -78,6 +79,8 @@ const InventoryItemModalContent = ({
     const { showToast } = useToast();
     const dialogRef = useDialogFocus(true, onClose);
     const isEditing = Boolean(item?.id);
+    const singleLot = isEditing && Array.isArray(item?.lots) && item.lots.length === 1 ? item.lots[0] : null;
+    const hasMultipleLots = isEditing && Array.isArray(item?.lots) && item.lots.length > 1;
 
     const initialCategory = item?.major_category || defaultMajorCategory || 'common_chemicals';
 
@@ -94,6 +97,7 @@ const InventoryItemModalContent = ({
         cas_number: item?.cas_number || '',
         default_container_size: item?.default_container_size ?? '',
         storage_condition: item?.storage_condition || defaultStorageForCategory(initialCategory),
+        single_lot_storage_location: singleLot?.storage_location || '',
         sds_url: item?.sds_url || '',
         ghs_hazards: Array.isArray(item?.ghs_hazards) ? [...item.ghs_hazards] : [],
         primary_responsible_id: item?.primary_responsible_id || '',
@@ -242,7 +246,7 @@ const InventoryItemModalContent = ({
                     isWafer || formData.default_container_size === ''
                         ? null
                         : Number(formData.default_container_size),
-                storage_condition: isWafer ? 'cleanroom_shelf' : formData.storage_condition,
+                storage_condition: formData.storage_condition || defaultStorageForCategory(formData.major_category),
                 sds_url: isWafer ? null : formData.sds_url.trim() || null,
                 ghs_hazards: isWafer ? [] : formData.ghs_hazards,
                 specs: specsPayload,
@@ -255,6 +259,14 @@ const InventoryItemModalContent = ({
             const saved = isEditing
                 ? await updateInventoryItem(item.id, payload)
                 : await createInventoryItem(payload);
+
+            if (singleLot) {
+                const nextLoc = formData.single_lot_storage_location.trim() || null;
+                const prevLoc = singleLot.storage_location || null;
+                if (nextLoc !== prevLoc) {
+                    await updateInventoryLot(singleLot.id, { storage_location: nextLoc });
+                }
+            }
 
             showToast(
                 isEditing
@@ -463,6 +475,45 @@ const InventoryItemModalContent = ({
                                 className="input-field"
                             />
                         </div>
+
+                        <div>
+                            <label htmlFor="item-storage" className="label">
+                                Storage Condition
+                            </label>
+                            <select
+                                id="item-storage"
+                                value={formData.storage_condition}
+                                onChange={(e) => handleFieldChange('storage_condition', e.target.value)}
+                                className="select-input w-full"
+                            >
+                                {Object.values(STORAGE_CONDITIONS).map((cond) => (
+                                    <option key={cond.id} value={cond.id}>
+                                        {cond.label}
+                                    </option>
+                                ))}
+                            </select>
+                            {hasMultipleLots && (
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                    Physical shelf/cabinet locations are edited per lot when expanded.
+                                </p>
+                            )}
+                        </div>
+
+                        {singleLot && (
+                            <div>
+                                <label htmlFor="item-lot-storage-location" className="label">
+                                    Storage Location (Lot)
+                                </label>
+                                <input
+                                    id="item-lot-storage-location"
+                                    type="text"
+                                    value={formData.single_lot_storage_location}
+                                    onChange={(e) => handleFieldChange('single_lot_storage_location', e.target.value)}
+                                    placeholder="e.g. Cleanroom Wafer Cabinet, Shelf A2"
+                                    className="input-field"
+                                />
+                            </div>
+                        )}
                     </div>
 
                     {/* Chemical / Cleanroom Safety & Storage Fields */}
@@ -470,7 +521,7 @@ const InventoryItemModalContent = ({
                         <div className="card p-4 bg-gray-50/70 dark:bg-gray-900/40 space-y-4">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
                                 <Icon className="fas fa-flask text-blue-500" />
-                                Chemical & Storage Details
+                                Chemical & Safety Details
                             </h4>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
@@ -506,25 +557,7 @@ const InventoryItemModalContent = ({
                                     )}
                                 </div>
 
-                                <div>
-                                    <label htmlFor="item-storage" className="label">
-                                        Storage Condition
-                                    </label>
-                                    <select
-                                        id="item-storage"
-                                        value={formData.storage_condition}
-                                        onChange={(e) => handleFieldChange('storage_condition', e.target.value)}
-                                        className="select-input w-full"
-                                    >
-                                        {Object.values(STORAGE_CONDITIONS).map((cond) => (
-                                            <option key={cond.id} value={cond.id}>
-                                                {cond.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
+                                <div className="md:col-span-2">
                                     <label htmlFor="item-sds-url" className="label">
                                         SDS URL
                                     </label>
