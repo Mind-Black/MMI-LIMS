@@ -428,10 +428,8 @@ $$;
 
 REVOKE ALL ON FUNCTION public.enforce_booking_rules() FROM PUBLIC, anon, authenticated;
 
--- Replace set_user_tool_license cleanly (single signature to avoid PostgREST overload ambiguity).
-DROP FUNCTION IF EXISTS public.set_user_tool_license(uuid, bigint, text);
-
-CREATE FUNCTION public.set_user_tool_license(
+-- Additive RPC supporting explicit/default expiry while preserving the 3-arg set_user_tool_license signature.
+CREATE OR REPLACE FUNCTION public.set_user_tool_license_with_expiry(
   p_user_id uuid,
   p_tool_id bigint,
   p_level text,
@@ -496,8 +494,23 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.set_user_tool_license(uuid, bigint, text, timestamptz, boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.set_user_tool_license(uuid, bigint, text, timestamptz, boolean) TO authenticated;
+CREATE OR REPLACE FUNCTION public.set_user_tool_license(
+  p_user_id uuid,
+  p_tool_id bigint,
+  p_level text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN public.set_user_tool_license_with_expiry(p_user_id, p_tool_id, p_level, NULL, true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_user_tool_license_with_expiry(uuid, bigint, text, timestamptz, boolean), public.set_user_tool_license(uuid, bigint, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_user_tool_license_with_expiry(uuid, bigint, text, timestamptz, boolean), public.set_user_tool_license(uuid, bigint, text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.recertify_user_tool_license(
   p_user_id uuid,

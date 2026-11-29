@@ -514,7 +514,7 @@ test('License Expiry & Recertification (user_tool_licenses): backfill, bidirecti
 
   // p_use_default_expiry = false -> expires_at IS NULL
   const resNoExp = (await db.query(
-    `SELECT set_user_tool_license($1, 1, 'level_3', NULL, false) AS r`,
+    `SELECT set_user_tool_license_with_expiry($1, 1, 'level_3', NULL, false) AS r`,
     [C]
   )).rows[0].r;
   assert.equal(resNoExp.license.expires_at, null);
@@ -522,7 +522,7 @@ test('License Expiry & Recertification (user_tool_licenses): backfill, bidirecti
   // Custom p_expires_at is honored
   const customExp = '2035-06-01T00:00:00Z';
   const resCustom = (await db.query(
-    `SELECT set_user_tool_license($1, 1, 'level_3', $2::timestamptz, true) AS r`,
+    `SELECT set_user_tool_license_with_expiry($1, 1, 'level_3', $2::timestamptz, true) AS r`,
     [C, customExp]
   )).rows[0].r;
   assert.equal(new Date(resCustom.license.expires_at).getTime(), new Date(customExp).getTime());
@@ -571,7 +571,7 @@ test('License Expiry & Recertification (user_tool_licenses): backfill, bidirecti
   // Expired level_2 downgrades to effective 'none' -> create_bookings fails with 42501
   await actor(db, A);
   await db.query(
-    `SELECT set_user_tool_license($1, 2, 'level_2', (now() - interval '1 minute')::timestamptz, false)`,
+    `SELECT set_user_tool_license_with_expiry($1, 2, 'level_2', (now() - interval '1 minute')::timestamptz, false)`,
     [C]
   );
   await actor(db, C);

@@ -85,18 +85,23 @@ export async function setUserToolLicense(args: {
   expiresAt?: string | null;
   useDefaultExpiry?: boolean;
 }): Promise<{ licenses: Json; license: UserToolLicenseRecord | null }> {
-  const payload: Record<string, unknown> = {
+  const hasExplicitExpiry = args.expiresAt !== undefined || args.useDefaultExpiry !== undefined;
+  if (!hasExplicitExpiry) {
+    const { data, error } = await supabase.rpc('set_user_tool_license', {
+      p_user_id: args.userId,
+      p_tool_id: args.toolId,
+      p_level: args.level,
+    });
+    if (error) throw error;
+    return data as { licenses: Json; license: UserToolLicenseRecord | null };
+  }
+  const { data, error } = await supabase.rpc('set_user_tool_license_with_expiry', {
     p_user_id: args.userId,
     p_tool_id: args.toolId,
     p_level: args.level,
-  };
-  if (args.expiresAt !== undefined) {
-    payload.p_expires_at = args.expiresAt;
-  }
-  if (args.useDefaultExpiry !== undefined) {
-    payload.p_use_default_expiry = args.useDefaultExpiry;
-  }
-  const { data, error } = await supabase.rpc('set_user_tool_license', payload);
+    p_expires_at: args.expiresAt ?? null,
+    p_use_default_expiry: args.useDefaultExpiry ?? true,
+  });
   if (error) throw error;
   return data as { licenses: Json; license: UserToolLicenseRecord | null };
 }
