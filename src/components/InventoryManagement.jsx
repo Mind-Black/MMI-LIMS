@@ -642,7 +642,7 @@ const ExpandedLotsPanel = ({
 const ActiveCheckoutsView = ({
     checkouts,
     user,
-    isAdmin,
+    isInventoryAdmin,
     profileMap,
     myOnly,
     onToggleMyOnly,
@@ -696,11 +696,11 @@ const ActiveCheckoutsView = ({
                 <div className="space-y-2.5">
                     {displayed.map(({ item, lot }) => {
                         const isMine = lot.checked_out_by === user?.id;
-                        const isResponsible =
-                            isAdmin ||
+                        const canManageLot =
+                            isInventoryAdmin ||
                             item.primary_responsible_id === user?.id ||
                             item.secondary_responsible_id === user?.id;
-                        const canReturn = isMine || isResponsible;
+                        const canReturn = isMine || canManageLot;
                         const overdue = isLotOverdue(lot);
                         const holder = lot.holder || (lot.checked_out_by ? profileMap.get(lot.checked_out_by) : null);
                         const catMeta = INVENTORY_MAJOR_CATEGORIES[item.major_category];
@@ -1166,6 +1166,7 @@ const RequestsView = ({
 const InventoryManagement = ({ user, profile }) => {
     const { showToast } = useToast();
     const isAdmin = profile?.access_level === 'admin';
+    const isInventoryAdmin = isAdmin || Boolean(profile?.is_inventory_admin);
 
     const [items, setItems] = useState([]);
     const [profiles, setProfiles] = useState([]);
@@ -1252,10 +1253,10 @@ const InventoryManagement = ({ user, profile }) => {
 
     const isItemResponsible = useCallback(
         (item) =>
-            isAdmin ||
+            isInventoryAdmin ||
             item?.primary_responsible_id === user?.id ||
             item?.secondary_responsible_id === user?.id,
-        [isAdmin, user?.id]
+        [isInventoryAdmin, user?.id]
     );
 
     const isAnyResponsible = useMemo(
@@ -1617,7 +1618,7 @@ const InventoryManagement = ({ user, profile }) => {
                         <span>Export CSV</span>
                     </button>
 
-                    {isAdmin && (
+                    {isInventoryAdmin && (
                         <>
                             <button
                                 type="button"
@@ -2186,7 +2187,7 @@ const InventoryManagement = ({ user, profile }) => {
                                                                         </button>
                                                                     )}
 
-                                                                    {isAdmin && (
+                                                                    {isInventoryAdmin && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => setItemModal({ isOpen: true, item })}
@@ -2376,7 +2377,7 @@ const InventoryManagement = ({ user, profile }) => {
                                                     </button>
                                                 )}
 
-                                                {isAdmin && (
+                                                {isInventoryAdmin && (
                                                     <button
                                                         type="button"
                                                         onClick={() => setItemModal({ isOpen: true, item })}
@@ -2418,7 +2419,7 @@ const InventoryManagement = ({ user, profile }) => {
                 <ActiveCheckoutsView
                     checkouts={allCheckouts}
                     user={user}
-                    isAdmin={isAdmin}
+                    isInventoryAdmin={isInventoryAdmin}
                     profileMap={profileMap}
                     myOnly={myCheckoutsOnly}
                     onToggleMyOnly={() => setMyCheckoutsOnly((prev) => !prev)}

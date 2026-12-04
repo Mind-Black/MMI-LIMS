@@ -183,6 +183,7 @@ export interface profiles {
  phone: string | null;
  job_title: string | null;
  is_super_admin: boolean;
+ is_inventory_admin: boolean;
 }
 export interface slot_watches {
  id: number;

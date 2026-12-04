@@ -136,6 +136,12 @@ const getRoleBadgeProps = (user) => {
             className: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/60',
         };
     }
+    if (user?.is_inventory_admin) {
+        return {
+            label: 'Inventory Admin',
+            className: 'bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60',
+        };
+    }
     return {
         label: 'user',
         className: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60',
@@ -245,7 +251,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
         try {
             setLoading(true);
             const request = ++requestRef.current;
-            let query = supabase.from('profiles').select('id, first_name, last_name, email, phone, job_title, access_level, is_approved, is_super_admin, licenses, projects').order('last_name').order('id');
+            let query = supabase.from('profiles').select('id, first_name, last_name, email, phone, job_title, access_level, is_approved, is_super_admin, is_inventory_admin, licenses, projects').order('last_name').order('id');
             const term = search.trim().replace(/[^\p{L}\p{N} @._-]/gu, '').slice(0, 100);
             if (term) query = query.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%,job_title.ilike.%${term}%`);
             if (approvalFilter !== 'all') query = query.eq('is_approved', approvalFilter === 'approved');
@@ -423,31 +429,55 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
 
     const handleConfirmRoleChange = async () => {
         if (!roleChangeTarget) return;
-        const { user: targetUser, nextLevel } = roleChangeTarget;
+        const { user: targetUser, type = 'admin', nextLevel, nextInventoryAdmin } = roleChangeTarget;
         const displayName = [targetUser.first_name, targetUser.last_name].filter(Boolean).join(' ') || targetUser.email || 'User';
 
         setSavingRole(true);
         try {
-            const { data, error } = await supabase.rpc('set_user_access_level', {
-                p_user_id: targetUser.id,
-                p_access_level: nextLevel,
-            });
-            if (error) throw error;
+            if (type === 'inventory_admin') {
+                const { data, error } = await supabase.rpc('set_user_inventory_admin', {
+                    p_user_id: targetUser.id,
+                    p_is_inventory_admin: nextInventoryAdmin,
+                });
+                if (error) throw error;
 
-            const resolvedLevel = data?.access_level ?? nextLevel;
-            setAllUsers(prev => prev.map(u => u.id === targetUser.id ? { ...u, access_level: resolvedLevel } : u));
-            setSelectedUser(prev => prev?.id === targetUser.id ? { ...prev, access_level: resolvedLevel } : prev);
-            if (currentUser && currentUser.id === targetUser.id && onProfileUpdate) {
-                onProfileUpdate({ background: true });
+                const resolvedInventoryAdmin = data?.is_inventory_admin ?? nextInventoryAdmin;
+                setAllUsers(prev => prev.map(u => u.id === targetUser.id ? { ...u, is_inventory_admin: resolvedInventoryAdmin } : u));
+                setSelectedUser(prev => prev?.id === targetUser.id ? { ...prev, is_inventory_admin: resolvedInventoryAdmin } : prev);
+                if (currentUser && currentUser.id === targetUser.id && onProfileUpdate) {
+                    onProfileUpdate({ background: true });
+                }
+
+                showToast(
+                    resolvedInventoryAdmin
+                        ? `${displayName} is now an Inventory Admin.`
+                        : `Inventory Admin access removed for ${displayName}.`,
+                    'success'
+                );
+                setRoleChangeTarget(null);
+            } else {
+                const { data, error } = await supabase.rpc('set_user_access_level', {
+                    p_user_id: targetUser.id,
+                    p_access_level: nextLevel,
+                });
+                if (error) throw error;
+
+                const resolvedLevel = data?.access_level ?? nextLevel;
+                const resolvedInventoryAdmin = data?.is_inventory_admin ?? false;
+                setAllUsers(prev => prev.map(u => u.id === targetUser.id ? { ...u, access_level: resolvedLevel, is_inventory_admin: resolvedInventoryAdmin } : u));
+                setSelectedUser(prev => prev?.id === targetUser.id ? { ...prev, access_level: resolvedLevel, is_inventory_admin: resolvedInventoryAdmin } : prev);
+                if (currentUser && currentUser.id === targetUser.id && onProfileUpdate) {
+                    onProfileUpdate({ background: true });
+                }
+
+                showToast(
+                    resolvedLevel === 'admin'
+                        ? `${displayName} is now an administrator.`
+                        : `Administrator access removed for ${displayName}.`,
+                    'success'
+                );
+                setRoleChangeTarget(null);
             }
-
-            showToast(
-                resolvedLevel === 'admin'
-                    ? `${displayName} is now an administrator.`
-                    : `Administrator access removed for ${displayName}.`,
-                'success'
-            );
-            setRoleChangeTarget(null);
         } catch (error) {
             console.error('Error updating user role:', error);
             showToast('Failed to update role: ' + error.message, 'error');
@@ -1366,30 +1396,58 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                     ) : selectedUser.access_level === 'admin' ? (
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                             <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                Administrators can manage users, equipment, and all bookings.
+                                                Administrators can manage users, equipment, bookings, and inventory.
                                             </p>
                                             <button
                                                 type="button"
                                                 disabled={savingRole}
-                                                onClick={() => setRoleChangeTarget({ user: selectedUser, nextLevel: 'user' })}
+                                                onClick={() => setRoleChangeTarget({ type: 'admin', user: selectedUser, nextLevel: 'user' })}
                                                 className="btn btn-outline-danger btn-sm shrink-0"
                                             >
                                                 Remove Admin
                                             </button>
                                         </div>
                                     ) : (
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                                Grant full administrative privileges to manage users, equipment, and bookings.
-                                            </p>
-                                            <button
-                                                type="button"
-                                                disabled={savingRole}
-                                                onClick={() => setRoleChangeTarget({ user: selectedUser, nextLevel: 'admin' })}
-                                                className="btn btn-primary btn-sm shrink-0"
-                                            >
-                                                Make Admin
-                                            </button>
+                                        <div className="space-y-3">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                    Grant full administrative privileges to manage users, equipment, bookings, and inventory.
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    disabled={savingRole}
+                                                    onClick={() => setRoleChangeTarget({ type: 'admin', user: selectedUser, nextLevel: 'admin' })}
+                                                    className="btn btn-primary btn-sm shrink-0"
+                                                >
+                                                    Make Admin
+                                                </button>
+                                            </div>
+                                            <div className="pt-3 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                    {selectedUser.is_inventory_admin
+                                                        ? 'Inventory Admins can manage inventory catalog items and lots.'
+                                                        : 'Grant administrative privileges for inventory catalog items and lots only.'}
+                                                </p>
+                                                {selectedUser.is_inventory_admin ? (
+                                                    <button
+                                                        type="button"
+                                                        disabled={savingRole}
+                                                        onClick={() => setRoleChangeTarget({ type: 'inventory_admin', user: selectedUser, nextInventoryAdmin: false })}
+                                                        className="btn btn-outline-danger btn-sm shrink-0"
+                                                    >
+                                                        Remove Inventory Admin
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        disabled={savingRole}
+                                                        onClick={() => setRoleChangeTarget({ type: 'inventory_admin', user: selectedUser, nextInventoryAdmin: true })}
+                                                        className="btn btn-secondary btn-sm shrink-0"
+                                                    >
+                                                        Make Inventory Admin
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
                                     )}
                                 </section>
@@ -1538,12 +1596,28 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
 
             <ConfirmModal
                 isOpen={Boolean(roleChangeTarget)}
-                title={roleChangeTarget?.nextLevel === 'admin' ? 'Grant Administrator Access?' : 'Remove Administrator Access?'}
+                title={
+                    roleChangeTarget?.type === 'inventory_admin'
+                        ? roleChangeTarget.nextInventoryAdmin
+                            ? 'Grant Inventory Admin Access?'
+                            : 'Remove Inventory Admin Access?'
+                        : roleChangeTarget?.nextLevel === 'admin'
+                            ? 'Grant Administrator Access?'
+                            : 'Remove Administrator Access?'
+                }
                 message={
                     roleChangeTarget
-                        ? roleChangeTarget.nextLevel === 'admin'
-                            ? `Make ${[roleChangeTarget.user.first_name, roleChangeTarget.user.last_name].filter(Boolean).join(' ') || roleChangeTarget.user.email || 'this user'} an administrator? They will be able to manage all equipment, bookings, and users, including promoting other users.`
-                            : `Remove administrator privileges from ${[roleChangeTarget.user.first_name, roleChangeTarget.user.last_name].filter(Boolean).join(' ') || roleChangeTarget.user.email || 'this user'}? They will retain standard user access.`
+                        ? (() => {
+                            const targetName = [roleChangeTarget.user.first_name, roleChangeTarget.user.last_name].filter(Boolean).join(' ') || roleChangeTarget.user.email || 'this user';
+                            if (roleChangeTarget.type === 'inventory_admin') {
+                                return roleChangeTarget.nextInventoryAdmin
+                                    ? `Make ${targetName} an Inventory Admin? They will be able to manage all inventory catalog entries and lots, without full administrator access.`
+                                    : `Remove Inventory Admin privileges from ${targetName}? They will retain standard user access.`;
+                            }
+                            return roleChangeTarget.nextLevel === 'admin'
+                                ? `Make ${targetName} an administrator? They will be able to manage all equipment, bookings, users, and inventory, including promoting other users.`
+                                : `Remove administrator privileges from ${targetName}? They will retain standard user access.`;
+                        })()
                         : ''
                 }
                 onConfirm={handleConfirmRoleChange}

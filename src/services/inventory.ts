@@ -16,6 +16,7 @@ export interface InventoryProfileSummary {
   phone: string | null;
   job_title: string | null;
   access_level?: string;
+  is_inventory_admin?: boolean;
 }
 
 export interface InventoryLotWithRelations extends inventory_lots {
@@ -67,7 +68,7 @@ export async function fetchInventoryCatalog(): Promise<{
       .order('id', { ascending: true }),
     supabase
       .from('profiles')
-      .select('id, first_name, last_name, email, phone, job_title, access_level')
+      .select('id, first_name, last_name, email, phone, job_title, access_level, is_inventory_admin')
       .order('last_name', { ascending: true }),
   ]);
 
