@@ -768,3 +768,90 @@ test('Per-Tool Quotas (max_hours_per_booking, max_advance_days, cooldown_minutes
   ])])).rows;
   assert.equal(adminBypass.length, 2);
 });
+
+test('Current half-hour slot booking: allows booking or moving into the current free 30-min slot while rejecting previous slots and conflicts', async (t) => {
+  const db = await setup();
+  t.after(() => db.close());
+
+  await db.query(
+    `INSERT INTO auth.users(id, email) VALUES
+      ($1, 'user1@example.com'),
+      ($2, 'user2@example.com')`,
+    [A, B]
+  );
+  await db.query(
+    `UPDATE profiles SET is_approved = true, licenses = '{"1":"level_3","2":"level_3"}'::jsonb WHERE id IN ($1, $2)`,
+    [A, B]
+  );
+
+  const { rows: [slots] } = await db.query(`
+    WITH base AS (
+      SELECT to_timestamp(floor(EXTRACT(EPOCH FROM now()) / 1800.0) * 1800.0) AS anchor
+    )
+    SELECT
+      (anchor AT TIME ZONE 'Europe/Vilnius')::date::text AS cur_date,
+      to_char((anchor AT TIME ZONE 'Europe/Vilnius')::time, 'HH24:MI') AS cur_start,
+      to_char(((anchor + interval '30 minutes') AT TIME ZONE 'Europe/Vilnius')::time, 'HH24:MI') AS cur_end,
+      ((anchor - interval '30 minutes') AT TIME ZONE 'Europe/Vilnius')::date::text AS prev_date,
+      to_char(((anchor - interval '30 minutes') AT TIME ZONE 'Europe/Vilnius')::time, 'HH24:MI') AS prev_start,
+      to_char((anchor AT TIME ZONE 'Europe/Vilnius')::time, 'HH24:MI') AS prev_end,
+      ((anchor + interval '2 hours') AT TIME ZONE 'Europe/Vilnius')::date::text AS fut_date,
+      to_char(((anchor + interval '2 hours') AT TIME ZONE 'Europe/Vilnius')::time, 'HH24:MI') AS fut_start,
+      to_char(((anchor + interval '2 hours 30 minutes') AT TIME ZONE 'Europe/Vilnius')::time, 'HH24:MI') AS fut_end
+    FROM base
+  `);
+
+  await actor(db, A);
+
+  // 1. Previous 30-minute slot is rejected
+  await assert.rejects(
+    db.query('SELECT * FROM create_bookings($1)', [JSON.stringify([
+      { tool_id: 1, project: 'General', date: slots.prev_date, time: slots.prev_start, end_time: slots.prev_end }
+    ])]),
+    err => err.code === '22023' && /Cannot book in the past/.test(err.message)
+  );
+
+  // 2. Range starting in the previous 30-minute slot and ending in the current slot is rejected
+  await assert.rejects(
+    db.query('SELECT * FROM create_bookings($1)', [JSON.stringify([
+      { tool_id: 1, project: 'General', date: slots.prev_date, time: slots.prev_start, end_time: slots.cur_end }
+    ])]),
+    err => err.code === '22023' && /Cannot book in the past/.test(err.message)
+  );
+
+  // 3. Current 30-minute slot succeeds when free for a regular user
+  const curBooking = (await db.query('SELECT * FROM create_bookings($1)', [JSON.stringify([
+    { tool_id: 1, project: 'General', date: slots.cur_date, time: slots.cur_start, end_time: slots.cur_end }
+  ])])).rows[0];
+  assert.equal(curBooking.status, 'confirmed');
+  assert.equal(curBooking.time.slice(0, 5), slots.cur_start);
+
+  // 4. Another user cannot book the same current 30-minute slot once occupied
+  await actor(db, B);
+  await assert.rejects(
+    db.query('SELECT * FROM create_bookings($1)', [JSON.stringify([
+      { tool_id: 1, project: 'General', date: slots.cur_date, time: slots.cur_start, end_time: slots.cur_end }
+    ])]),
+    err => err.code === '23P01'
+  );
+
+  // 5. Moving a future booking into the current free 30-minute slot on tool 2 succeeds,
+  //    while moving into the previous slot is rejected
+  const futureBooking = (await db.query('SELECT * FROM create_bookings($1)', [JSON.stringify([
+    { tool_id: 2, project: 'General', date: slots.fut_date, time: slots.fut_start, end_time: slots.fut_end }
+  ])])).rows[0];
+
+  await assert.rejects(
+    db.query(
+      `SELECT update_booking_group($1, $2::date, $3::time, $4::time, 'General')`,
+      [[futureBooking.id], slots.prev_date, slots.prev_start, slots.prev_end]
+    ),
+    err => err.code === '22023' && /Cannot move booking into past/.test(err.message)
+  );
+
+  const movedBooking = (await db.query(
+    `SELECT update_booking_group($1, $2::date, $3::time, $4::time, 'General') AS b`,
+    [[futureBooking.id], slots.cur_date, slots.cur_start, slots.cur_end]
+  )).rows[0].b;
+  assert.equal(movedBooking.time.slice(0, 5), slots.cur_start);
+});
