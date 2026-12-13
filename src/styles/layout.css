@@ -4,10 +4,10 @@
  */
 
 .lims-header {
-    background: linear-gradient(90deg, #00205b 0%, #003366 100%);
+    background: linear-gradient(135deg, #0F766E 0%, #115E59 100%);
     color: white;
 }
 
 .dark .lims-header {
-    background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
+    background: linear-gradient(135deg, #0F172A 0%, #115E59 100%);
 }

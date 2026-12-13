@@ -5,13 +5,55 @@
 @import "tailwindcss";
 @config "../../tailwind.config.js";
 
-:root { --target-size: 24px; }
+:root {
+    --target-size: 24px;
+    color-scheme: light dark;
+    --c3-canvas: #F7F9F8;
+    --c3-surface: #FFFFFF;
+    --c3-surface-muted: #F1F5F3;
+    --c3-border: #E4EBE8;
+    --c3-divider: #E2E8F0;
+    --c3-button-border: #D5DFDC;
+    --c3-ink: #0F172A;
+    --c3-secondary: #475569;
+    --c3-muted: #64748B;
+    --c3-teal: #0F766E;
+    --c3-teal-dark: #115E59;
+    --c3-teal-soft: #E6F5F3;
+    --c3-teal-tint: #F2FAF9;
+    --c3-teal-border: #B8E3DD;
+    accent-color: var(--c3-teal);
+}
+
+html.dark {
+    color-scheme: dark;
+    --c3-canvas: #0B1120;
+    --c3-surface: #111827;
+    --c3-surface-muted: #161F33;
+    --c3-border: rgba(255, 255, 255, 0.09);
+    --c3-divider: rgba(255, 255, 255, 0.10);
+    --c3-button-border: rgba(255, 255, 255, 0.14);
+    --c3-ink: #F1F5F9;
+    --c3-secondary: #94A3B8;
+    --c3-muted: #64748B;
+    --c3-teal: #14B8A6;
+    --c3-teal-dark: #0D9488;
+    --c3-teal-soft: rgba(20, 184, 166, 0.16);
+    --c3-teal-tint: rgba(20, 184, 166, 0.09);
+    --c3-teal-border: rgba(20, 184, 166, 0.35);
+}
+
+html:not(.dark) {
+    color-scheme: light;
+}
+
 @media (pointer: coarse) { :root { --target-size: 44px; } }
 
 /* Global Styles */
 body {
-    background-color: #f0f2f5;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: var(--c3-canvas);
+    color: var(--c3-ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     overflow-wrap: break-word;
     -webkit-tap-highlight-color: transparent;
 }
@@ -19,4 +61,4 @@ body {
 :where(h1, h2, h3) { text-wrap: balance; }
 :where(p, li) { text-wrap: pretty; }
 :where(a, code) { overflow-wrap: anywhere; }
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--c3-teal); outline-offset: 2px; }

@@ -19,7 +19,7 @@ const MODE_META = {
     withdraw: {
         title: 'Withdraw Stock',
         icon: 'fa-package-minus',
-        accentClass: 'text-blue-600 dark:text-blue-400',
+        accentClass: 'text-teal-700 dark:text-teal-400',
         submitLabel: 'Confirm Withdrawal'
     },
     checkout: {
@@ -360,10 +360,10 @@ const InventoryActionModalContent = ({
                 aria-modal="true"
                 aria-labelledby="inventory-action-modal-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-4 transition-colors border dark:border-gray-700"
+                className="bg-white dark:bg-[#111827] rounded-xl shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-4 transition-colors border dark:border-white/10"
             >
                 {/* Header */}
-                <div className="flex justify-between items-start gap-3 border-b dark:border-gray-700 pb-3">
+                <div className="flex justify-between items-start gap-3 border-b dark:border-white/10 pb-3">
                     <div className="flex items-start gap-2.5 min-w-0">
                         <Icon className={`fas ${meta.icon} ${meta.accentClass} text-xl mt-0.5 shrink-0`} />
                         <div className="min-w-0">
@@ -400,8 +400,8 @@ const InventoryActionModalContent = ({
 
                 {/* Checkout Custody Info */}
                 {mode === 'checkout' && (
-                    <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
-                        <Icon className="fas fa-info-circle text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                    <div className="bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 rounded-lg p-3 text-xs text-teal-900 dark:text-teal-200 flex items-start gap-2.5">
+                        <Icon className="fas fa-info-circle text-teal-700 dark:text-teal-400 mt-0.5 shrink-0" />
                         <span>
                             Checking out a lot tracks <strong>you</strong> as the current holder until it is returned to inventory.
                         </span>
@@ -417,7 +417,7 @@ const InventoryActionModalContent = ({
                                 No eligible lots are currently available for {mode}.
                             </span>
                         </div>
-                        <div className="flex justify-end pt-2 border-t dark:border-gray-700">
+                        <div className="flex justify-end pt-2 border-t dark:border-white/10">
                             <button type="button" onClick={onClose} className="btn btn-secondary text-sm">
                                 Close
                             </button>
@@ -452,7 +452,7 @@ const InventoryActionModalContent = ({
 
                         {/* Return Mode: Current Custody Info */}
                         {mode === 'return' && selectedLot && (
-                            <div className="card p-3 bg-gray-50 dark:bg-gray-900/60 text-xs space-y-1">
+                            <div className="card p-3 bg-gray-50 dark:bg-[#0B1120]/60 text-xs space-y-1">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-gray-500 dark:text-gray-400">Current Holder</span>
                                     <span className="font-semibold text-gray-900 dark:text-gray-100">
@@ -531,8 +531,8 @@ const InventoryActionModalContent = ({
                                                 }}
                                                 className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                                                     Number(quantity) === val
-                                                        ? 'bg-blue-600 text-white border-blue-600'
-                                                        : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 hover:bg-blue-50 dark:hover:bg-blue-900/30'
+                                                        ? 'bg-[#0F766E] dark:bg-teal-600 text-white border-teal-700'
+                                                        : 'bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 hover:bg-teal-50 dark:hover:bg-teal-900/30'
                                                 }`}
                                             >
                                                 {val} {item.unit}
@@ -550,7 +550,7 @@ const InventoryActionModalContent = ({
                                                 setFromReserve(e.target.checked);
                                                 setErrorMsg('');
                                             }}
-                                            className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600"
+                                            className="w-4 h-4 rounded text-teal-700 focus:ring-teal-500 dark:bg-gray-700 dark:border-gray-600"
                                         />
                                         <span className="text-sm text-gray-700 dark:text-gray-300">
                                             Withdraw from sealed reserve stock ({formatQty(selectedLot.reserve_quantity, item.unit)} available)
@@ -644,7 +644,7 @@ const InventoryActionModalContent = ({
                                             setMarkDepleted(e.target.checked);
                                             setErrorMsg('');
                                         }}
-                                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600"
+                                        className="w-4 h-4 rounded text-teal-700 focus:ring-teal-500 dark:bg-gray-700 dark:border-gray-600"
                                     />
                                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Mark lot depleted / empty
@@ -657,7 +657,7 @@ const InventoryActionModalContent = ({
                         {mode === 'restock' && (
                             <div className="space-y-3">
                                 {selectedLot && (
-                                    <div className="card p-3 bg-gray-50 dark:bg-gray-900/60 text-xs flex flex-wrap items-center justify-between gap-2">
+                                    <div className="card p-3 bg-gray-50 dark:bg-[#0B1120]/60 text-xs flex flex-wrap items-center justify-between gap-2">
                                         <span className="text-gray-600 dark:text-gray-400">
                                             Current Active: <strong className="text-gray-900 dark:text-gray-100">{formatQty(selectedLot.quantity_remaining, item.unit)}</strong>
                                         </span>
@@ -731,7 +731,7 @@ const InventoryActionModalContent = ({
                         )}
 
                         {/* Footer */}
-                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t dark:border-gray-700">
+                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-3 border-t dark:border-white/10">
                             <button
                                 type="button"
                                 onClick={onClose}

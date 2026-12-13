@@ -179,14 +179,14 @@ const LoginScreen = ({
     };
 
     return (
-        <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-blue-900 to-blue-700 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            <div className="bg-white dark:bg-gray-800 backdrop-blur-sm p-5 sm:p-8 rounded-2xl shadow-2xl w-full max-w-md border border-white/20 dark:border-gray-700">
+        <div className="min-h-dvh flex items-center justify-center bg-[var(--c3-canvas)] text-[var(--c3-ink)] p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] transition-colors">
+            <div className="bg-[var(--c3-surface)] p-5 sm:p-8 rounded-2xl shadow-xl w-full max-w-md border border-[var(--c3-border)]">
                 <div className="text-center mb-6 sm:mb-8">
-                    <div className="bg-white p-4 rounded-full w-24 h-24 mx-auto mb-4 flex items-center justify-center shadow-md">
-                        <img src={logo} alt="MMI-LIMS Logo" className="h-12 w-auto" />
+                    <div className="bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] p-4 rounded-2xl w-20 h-20 mx-auto mb-4 flex items-center justify-center shadow-xs">
+                        <img src={logo} alt="MMI-LIMS Logo" className="h-11 w-auto" />
                     </div>
-                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">MMI-LIMS</h1>
-                    <p className="text-gray-500 dark:text-gray-300 text-sm mt-2">Institute of Materials Science</p>
+                    <h1 className="text-3xl font-bold text-[var(--c3-ink)]">MMI-LIMS</h1>
+                    <p className="text-[var(--c3-secondary)] text-sm mt-2">Institute of Materials Science</p>
                 </div>
 
                 {authError && !inviteToken && !isPasswordRecovery && (
@@ -304,7 +304,7 @@ const LoginScreen = ({
                                 />
                             </div>
                             <div className="flex justify-between text-sm">
-                                <button type="button" onClick={() => setShowPassword(value => !value)} className="min-h-[44px] inline-flex items-center py-1 text-blue-700 dark:text-blue-300 underline">
+                                <button type="button" onClick={() => setShowPassword(value => !value)} className="min-h-[44px] inline-flex items-center py-1 text-[var(--c3-teal)] underline">
                                     {showPassword ? 'Hide password' : 'Show password'}
                                 </button>
                             </div>
@@ -323,11 +323,11 @@ const LoginScreen = ({
                                 </label> : <label htmlFor="recovery-email" className="label">Email address
                                     <input id="recovery-email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="input-field mt-1" />
                                 </label>}
-                                {isPasswordRecovery && <button type="button" onClick={() => setShowPassword(value => !value)} className="min-h-[44px] inline-flex items-center py-1 text-sm text-blue-700 dark:text-blue-300 underline">{showPassword ? 'Hide password' : 'Show password'}</button>}
+                                {isPasswordRecovery && <button type="button" onClick={() => setShowPassword(value => !value)} className="min-h-[44px] inline-flex items-center py-1 text-sm text-[var(--c3-teal)] underline">{showPassword ? 'Hide password' : 'Show password'}</button>}
                                 <button disabled={loading} type="submit" className="btn btn-primary w-full">{loading ? 'Processing…' : isPasswordRecovery ? 'Update password' : 'Send recovery link'}</button>
                             </>
                         )}
-                        {!isPasswordRecovery && <button type="button" onClick={() => { setForgotPassword(false); setResetSent(false); }} className="min-h-[44px] inline-flex items-center py-1 text-sm text-blue-700 dark:text-blue-300 underline">Back to sign in</button>}
+                        {!isPasswordRecovery && <button type="button" onClick={() => { setForgotPassword(false); setResetSent(false); }} className="min-h-[44px] inline-flex items-center py-1 text-sm text-[var(--c3-teal)] underline">Back to sign in</button>}
                     </form>
                 ) : registrationSuccess ? (
                     <div className="text-center space-y-6">
@@ -432,8 +432,8 @@ const LoginScreen = ({
                                 />
                             </div>
                             <div className="flex flex-wrap justify-between items-center gap-2 text-sm">
-                                <button type="button" onClick={() => setShowPassword(value => !value)} className="min-h-[44px] inline-flex items-center py-1 text-blue-700 dark:text-blue-300 underline">{showPassword ? 'Hide password' : 'Show password'}</button>
-                                {!isSignUp && <button type="button" onClick={() => setForgotPassword(true)} className="min-h-[44px] inline-flex items-center py-1 text-blue-700 dark:text-blue-300 underline">Forgot password?</button>}
+                                <button type="button" onClick={() => setShowPassword(value => !value)} className="min-h-[44px] inline-flex items-center py-1 text-[var(--c3-teal)] underline">{showPassword ? 'Hide password' : 'Show password'}</button>
+                                {!isSignUp && <button type="button" onClick={() => setForgotPassword(true)} className="min-h-[44px] inline-flex items-center py-1 text-[var(--c3-teal)] underline">Forgot password?</button>}
                             </div>
 
                             <button
@@ -456,7 +456,7 @@ const LoginScreen = ({
                         <div className="mt-6 text-center">
                             <button
                                 onClick={() => setIsSignUp(!isSignUp)}
-                                className="min-h-[44px] inline-flex items-center py-1 text-sm text-blue-700 dark:text-blue-300 hover:text-blue-900 font-medium transition-colors"
+                                className="min-h-[44px] inline-flex items-center py-1 text-sm text-[var(--c3-teal)] hover:underline font-medium transition-colors"
                             >
                                 {isSignUp ? 'Already have an account? Sign In' : 'Need an account? Sign Up'}
                             </button>
@@ -464,8 +464,8 @@ const LoginScreen = ({
                     </>
                 )}
 
-                <div className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-700 text-center">
-                    <p className="text-xs text-gray-400">Protected by Supabase Auth</p>
+                <div className="mt-8 pt-6 border-t border-[var(--c3-border)] text-center">
+                    <p className="text-xs text-[var(--c3-muted)]">Protected by Supabase Auth</p>
                 </div>
             </div>
         </div>

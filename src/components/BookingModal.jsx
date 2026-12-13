@@ -1065,11 +1065,11 @@ const BookingModal = ({
     return (
         <div className="fixed inset-0 bg-black/60 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4 backdrop-blur-sm modal-backdrop animate-fade-in" onClick={onClose}>
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="booking-dialog-title" tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-7xl h-[96dvh] md:h-[95dvh] flex flex-col overflow-hidden border dark:border-gray-700 transition-colors"
+                className="bg-white dark:bg-[#111827] rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-7xl h-[96dvh] md:h-[95dvh] flex flex-col overflow-hidden border dark:border-white/10 transition-colors"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header Bar */}
-                <div className="px-4 py-3 border-b dark:border-gray-700 flex justify-between items-center gap-3 bg-white dark:bg-gray-800 shrink-0 z-30 transition-colors">
+                <div className="px-4 py-3 border-b dark:border-white/10 flex justify-between items-center gap-3 bg-white dark:bg-[#111827] shrink-0 z-30 transition-colors">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <h2 id="booking-dialog-title" className="text-base sm:text-lg font-bold text-gray-800 dark:text-gray-100 truncate">
                             Book {tool.name}
@@ -1080,7 +1080,7 @@ const BookingModal = ({
                         )}
                         {isAdminOverride && <span className="text-[11px] text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded font-medium">Past-time override</span>}
                         {eligibility.level === TOOL_ACCESS_LEVELS.LEVEL_2 && (
-                            <span className="text-[11px] text-blue-800 dark:text-blue-200 bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded font-medium flex items-center gap-1">
+                            <span className="text-[11px] text-teal-800 dark:text-teal-200 bg-teal-100 dark:bg-teal-900/40 px-2 py-0.5 rounded font-medium flex items-center gap-1">
                                 <Icon className="fas fa-user-check text-[10px]" /> Level II
                             </span>
                         )}
@@ -1104,10 +1104,10 @@ const BookingModal = ({
                 {/* Main Body: Left Sidebar + Right Calendar Area */}
                 <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
                     {/* Left Sidebar */}
-                    <div className="w-full flex-1 min-h-0 md:flex-none md:w-80 lg:w-96 md:shrink-0 md:border-r dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex flex-col overflow-hidden">
+                    <div className="w-full flex-1 min-h-0 md:flex-none md:w-80 lg:w-96 md:shrink-0 md:border-r dark:border-white/10 bg-gray-50 dark:bg-[#0B1120] flex flex-col overflow-hidden">
                         <div className="p-3.5 sm:p-4 space-y-3.5 flex-1 min-h-0 overflow-y-auto modal-scroll">
                             {/* Tool Metadata Card */}
-                            <div className="bg-white dark:bg-gray-800 p-2.5 rounded-lg border dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300 space-y-1 shadow-2xs">
+                            <div className="bg-white dark:bg-[#111827] p-2.5 rounded-lg border dark:border-white/10 text-xs text-gray-600 dark:text-gray-300 space-y-1 shadow-2xs">
                                 <div className="flex items-center justify-between">
                                     <span className="font-semibold text-gray-800 dark:text-gray-100">{tool.category}</span>
                                     <span className="text-[11px] text-gray-500 dark:text-gray-400">{tool.location || 'Lab'}</span>
@@ -1116,7 +1116,7 @@ const BookingModal = ({
                                     <Icon className="fas fa-user-shield text-[10px] text-gray-400" />
                                     <span className="truncate">Responsible: <span className="font-medium text-gray-700 dark:text-gray-200">{tool.primary_responsible ? `${tool.primary_responsible.first_name || ''} ${tool.primary_responsible.last_name || ''}`.trim() : 'Lab Administrator'}</span></span>
                                 </div>
-                                <div className="text-[10px] text-blue-700 dark:text-blue-300 flex items-center gap-1 font-mono">
+                                <div className="text-[10px] text-teal-700 dark:text-teal-300 flex items-center gap-1 font-mono">
                                     <Icon className="fas fa-globe-europe text-[9px]" />
                                     <span>Lab Time: {vilniusNow.timeStr} (Europe/Vilnius)</span>
                                 </div>
@@ -1124,7 +1124,7 @@ const BookingModal = ({
 
                             {/* Tool Rules / Quota Summary Strip */}
                             {quotaHints.length > 0 && (
-                                <div className="bg-white dark:bg-gray-800 p-2 rounded-lg border border-gray-200 dark:border-gray-700 text-[11px] space-y-1 shadow-2xs">
+                                <div className="bg-white dark:bg-[#111827] p-2 rounded-lg border border-gray-200 dark:border-white/10 text-[11px] space-y-1 shadow-2xs">
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-1">
                                             <Icon className="fas fa-sliders-h text-[10px] text-gray-400" />
@@ -1177,8 +1177,8 @@ const BookingModal = ({
                                 </div>
                             )}
                             {eligibility.level === TOOL_ACCESS_LEVELS.LEVEL_2 && !(eligibility.isExpired && eligibility.rawLevel === TOOL_ACCESS_LEVELS.LEVEL_3) && (
-                                <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800/40 rounded-lg p-2.5 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2">
-                                    <Icon className="fas fa-info-circle text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                                <div className="bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800/40 rounded-lg p-2.5 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2">
+                                    <Icon className="fas fa-info-circle text-teal-700 dark:text-teal-400 mt-0.5 shrink-0" />
                                     <span><strong>Level II:</strong> Reservations are submitted for confirmation by Tool Responsible.</span>
                                 </div>
                             )}
@@ -1197,7 +1197,7 @@ const BookingModal = ({
                                         <button
                                             type="button"
                                             onClick={() => setSelectedSlots([])}
-                                            className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                            className="text-xs text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
                                         >
                                             Clear
                                         </button>
@@ -1212,7 +1212,7 @@ const BookingModal = ({
                                             type="button"
                                             onClick={handlePrevDay}
                                             aria-label="Previous day"
-                                            className="p-1.5 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 shrink-0 cursor-pointer min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[30px] flex items-center justify-center text-xs"
+                                            className="p-1.5 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-[#111827] text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#161F33] shrink-0 cursor-pointer min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[30px] flex items-center justify-center text-xs"
                                             title="Previous Day"
                                         >
                                             <Icon className="fas fa-chevron-left text-[9px]" />
@@ -1227,7 +1227,7 @@ const BookingModal = ({
                                             type="button"
                                             onClick={handleNextDay}
                                             aria-label="Next day"
-                                            className="p-1.5 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 shrink-0 cursor-pointer min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[30px] flex items-center justify-center text-xs"
+                                            className="p-1.5 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-[#111827] text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#161F33] shrink-0 cursor-pointer min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[30px] flex items-center justify-center text-xs"
                                             title="Next Day"
                                         >
                                             <Icon className="fas fa-chevron-right text-[9px]" />
@@ -1242,7 +1242,7 @@ const BookingModal = ({
                                             className={`mt-1.5 w-full px-2.5 py-1.5 min-h-[40px] md:min-h-[30px] rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
                                                 isWatchingSelectedDate
                                                     ? 'bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-100 hover:bg-amber-200/80 dark:hover:bg-amber-900/60'
-                                                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/70'
+                                                    : 'bg-white dark:bg-[#111827] border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#161F33]/70'
                                             }`}
                                         >
                                             <Icon
@@ -1304,7 +1304,7 @@ const BookingModal = ({
                                                 key={d.label}
                                                 type="button"
                                                 onClick={() => applyDuration(d.h, d.m)}
-                                                className="px-1 py-1 min-h-[40px] md:min-h-[28px] text-xs font-medium rounded bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:border-blue-300 transition-colors shadow-2xs text-center cursor-pointer"
+                                                className="px-1 py-1 min-h-[40px] md:min-h-[28px] text-xs font-medium rounded bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:bg-teal-50 dark:hover:bg-teal-900/30 hover:border-teal-300 transition-colors shadow-2xs text-center cursor-pointer"
                                             >
                                                 +{d.label}
                                             </button>
@@ -1341,7 +1341,7 @@ const BookingModal = ({
                                             ? availability.message
                                             : 'Availability synced.'}
                                     {availability.state === 'error' && (
-                                        <button type="button" onClick={fetchToolWeekBookings} className="ml-1 underline text-blue-600 dark:text-blue-400 cursor-pointer">Retry</button>
+                                        <button type="button" onClick={fetchToolWeekBookings} className="ml-1 underline text-teal-700 dark:text-teal-400 cursor-pointer">Retry</button>
                                     )}
                                 </div>
                                 {formError && <p role="alert" className="text-xs text-red-600 dark:text-red-400 font-semibold">{formError}</p>}
@@ -1350,20 +1350,20 @@ const BookingModal = ({
 
                             {/* Active Selection / Reservation Card */}
                             {selectedSlots.length > 0 && !editingBooking && (
-                                <div className="bg-blue-50 dark:bg-blue-950/60 border border-blue-300 dark:border-blue-700/80 rounded-lg p-2.5 text-xs text-blue-950 dark:text-blue-100 shadow-2xs space-y-1">
+                                <div className="bg-teal-50 dark:bg-teal-950/60 border border-teal-300 dark:border-teal-700/80 rounded-lg p-2.5 text-xs text-teal-950 dark:text-teal-100 shadow-2xs space-y-1">
                                     <div className="flex items-center justify-between">
-                                        <span className="font-bold flex items-center gap-1.5 text-blue-900 dark:text-blue-200">
-                                            <Icon className="fas fa-check-circle text-blue-600 dark:text-blue-400 text-xs" />
+                                        <span className="font-bold flex items-center gap-1.5 text-teal-900 dark:text-teal-200">
+                                            <Icon className="fas fa-check-circle text-teal-700 dark:text-teal-400 text-xs" />
                                             Selected Range
                                         </span>
-                                        <span className="font-bold text-[11px] bg-blue-200/60 dark:bg-blue-800/60 px-1.5 py-0.5 rounded">
+                                        <span className="font-bold text-[11px] bg-teal-200/60 dark:bg-teal-800/60 px-1.5 py-0.5 rounded">
                                             {Math.floor((selectedSlots.length * 30) / 60)}h {(selectedSlots.length * 30) % 60 ? `${(selectedSlots.length * 30) % 60}m` : ''}
                                         </span>
                                     </div>
                                     <div className="font-mono text-xs">
                                         {selectedSlots[0].date}, {selectedSlots[0].time}–{getNextSlotTime(selectedSlots[selectedSlots.length - 1].time)}
                                     </div>
-                                    <div className="text-[11px] text-blue-800 dark:text-blue-300 opacity-90">
+                                    <div className="text-[11px] text-teal-800 dark:text-teal-300 opacity-90">
                                         Project: {selectedProject}
                                     </div>
                                 </div>
@@ -1404,7 +1404,7 @@ const BookingModal = ({
                             )}
 
                             {/* Interaction Tips Box */}
-                            <div className="hidden md:block bg-white dark:bg-gray-800 p-2.5 rounded-lg border dark:border-gray-700 text-[11px] text-gray-500 dark:text-gray-400 space-y-1">
+                            <div className="hidden md:block bg-white dark:bg-[#111827] p-2.5 rounded-lg border dark:border-white/10 text-[11px] text-gray-500 dark:text-gray-400 space-y-1">
                                 <div className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1">
                                     <Icon className="fas fa-lightbulb text-amber-500 text-[10px]" />
                                     <span>Interactive Tips</span>
@@ -1418,15 +1418,15 @@ const BookingModal = ({
                             </div>
 
                             {/* Legend */}
-                            <div className="pt-2 border-t dark:border-gray-700 grid grid-cols-2 gap-1 text-[11px] text-gray-500 dark:text-gray-400">
-                                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-white dark:bg-gray-800 border dark:border-gray-600 rounded"></div> Free</div>
-                                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-blue-500/30 border border-blue-600 rounded"></div> Selected</div>
-                                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-blue-100 dark:bg-blue-900/60 border border-blue-300 rounded"></div> Mine</div>
+                            <div className="pt-2 border-t dark:border-white/10 grid grid-cols-2 gap-1 text-[11px] text-gray-500 dark:text-gray-400">
+                                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-white dark:bg-[#111827] border dark:border-gray-600 rounded"></div> Free</div>
+                                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-teal-600/30 border border-teal-700 rounded"></div> Selected</div>
+                                <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-teal-100 dark:bg-teal-900/60 border border-teal-300 rounded"></div> Mine</div>
                                 <div className="flex items-center gap-1.5"><div className="w-3 h-3 bg-gray-200 dark:bg-gray-700 border border-gray-300 rounded"></div> Booked</div>
                             </div>
 
                             {/* Mobile Day Availability Timeline (visible only on mobile) */}
-                            <div className="md:hidden pt-3 border-t dark:border-gray-700 space-y-2">
+                            <div className="md:hidden pt-3 border-t dark:border-white/10 space-y-2">
                                 <div className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center justify-between">
                                     <span>Mobile Day Timeline ({formDate})</span>
                                     {watchedDates.has(formDate) && (
@@ -1449,10 +1449,10 @@ const BookingModal = ({
                                                 aria-pressed={isSelectedDay}
                                                 className={`relative py-1.5 px-1 rounded-md border text-center transition-colors cursor-pointer ${
                                                     isSelectedDay
-                                                        ? 'bg-blue-600 text-white border-blue-700 font-bold'
+                                                        ? 'bg-[#0F766E] dark:bg-teal-600 text-white border-teal-700 font-bold'
                                                         : isToday(date)
-                                                            ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                                                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700'
+                                                            ? 'bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800'
+                                                            : 'bg-white dark:bg-[#111827] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10'
                                                 }`}
                                             >
                                                 <div className="text-[9px] uppercase opacity-80">
@@ -1471,7 +1471,7 @@ const BookingModal = ({
                                         );
                                     })}
                                 </div>
-                                <div ref={mobileTimelineRef} className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-60 overflow-y-auto p-1.5 border dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 modal-scroll">
+                                <div ref={mobileTimelineRef} className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-60 overflow-y-auto p-1.5 border dark:border-white/10 rounded-lg bg-white dark:bg-[#111827] modal-scroll">
                                     {timeSlots.map(time => {
                                         const slotBooking = getSlotBooking(formDate, time);
                                         const isOwnBooking = slotBooking ? (slotBooking.user_id === user.id || isAdmin) : false;
@@ -1490,15 +1490,15 @@ const BookingModal = ({
                                         );
                                         const isSelected = editingBooking ? isEditingThisSlot : selectedSlotKeys.has(`${formDate}:${time}`);
                                         const stateClasses = isSelected
-                                            ? 'bg-blue-600 text-white border-blue-700 font-bold'
+                                            ? 'bg-[#0F766E] dark:bg-teal-600 text-white border-teal-700 font-bold'
                                             : isOwnPending
                                                 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-100 border-amber-400 dark:border-amber-600 border-dashed'
                                                 : isOwnBooking
-                                                    ? 'bg-blue-100 dark:bg-blue-900/50 text-blue-900 dark:text-blue-100 border-blue-300 dark:border-blue-700'
+                                                    ? 'bg-teal-100 dark:bg-teal-900/50 text-teal-900 dark:text-teal-100 border-teal-300 dark:border-teal-700'
                                                     : isBookedByOthers
                                                         ? 'bg-gray-100 dark:bg-gray-700/70 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-600 cursor-not-allowed'
                                                         : isPast
-                                                            ? 'bg-gray-50 dark:bg-gray-800/60 text-gray-400 dark:text-gray-500 border-gray-100 dark:border-gray-700/50 cursor-not-allowed'
+                                                            ? 'bg-gray-50 dark:bg-[#111827]/60 text-gray-400 dark:text-gray-500 border-gray-100 dark:border-white/10/50 cursor-not-allowed'
                                                             : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 cursor-pointer';
                                         return (
                                             <button
@@ -1519,7 +1519,7 @@ const BookingModal = ({
                         </div>
 
                         {/* Pinned Bottom Actions in Sidebar */}
-                        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t dark:border-gray-700 bg-white dark:bg-gray-800 shrink-0 space-y-2">
+                        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t dark:border-white/10 bg-white dark:bg-[#111827] shrink-0 space-y-2">
                             <div className="flex items-center gap-2">
                                 <button type="button" onClick={onClose} className="btn btn-secondary flex-1 min-h-[44px] md:min-h-[36px] text-sm md:text-xs py-2">
                                     Cancel
@@ -1537,7 +1537,7 @@ const BookingModal = ({
                                     }}
                                     className={`btn flex-1 min-h-[44px] md:min-h-[36px] text-sm md:text-xs py-2 flex items-center justify-center gap-1.5
                                         ${(editingBooking && editingBooking.user_id !== user.id && (!isAdmin || !isBookingDirty))
-                                            ? 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/50 dark:text-blue-300 dark:hover:bg-blue-900/70'
+                                            ? 'bg-teal-100 text-teal-700 hover:bg-teal-200 dark:bg-teal-900/50 dark:text-teal-300 dark:hover:bg-teal-900/70'
                                             : ((selectedSlots.length === 0 && !editingBooking) || isSubmitting
                                                 ? 'bg-gray-300 cursor-not-allowed text-white'
                                                 : 'btn-primary')
@@ -1559,9 +1559,9 @@ const BookingModal = ({
                     </div>
 
                     {/* Right Calendar Area (Desktop) */}
-                    <div className="hidden md:flex flex-1 flex-col min-h-0 overflow-hidden bg-white dark:bg-gray-800">
+                    <div className="hidden md:flex flex-1 flex-col min-h-0 overflow-hidden bg-white dark:bg-[#111827]">
                         {/* Week Navigation Toolbar */}
-                        <div className="px-4 py-2 border-b dark:border-gray-700 flex items-center justify-between gap-2 bg-white dark:bg-gray-800 shrink-0 z-20">
+                        <div className="px-4 py-2 border-b dark:border-white/10 flex items-center justify-between gap-2 bg-white dark:bg-[#111827] shrink-0 z-20">
                             <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700 p-0.5 rounded-lg">
                                 <button onClick={handlePrevWeek} className="btn-icon text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-600 p-1" title="Previous Week (Alt+Left)">
                                     <Icon className="fas fa-chevron-left text-xs" />
@@ -1580,8 +1580,8 @@ const BookingModal = ({
 
                             {/* Active selection duration indicator badge */}
                             {selectedSlots.length > 0 && !editingBooking && (
-                                <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-900 dark:text-blue-200 text-xs font-medium border border-blue-200 dark:border-blue-700">
-                                    <Icon className="fas fa-clock text-[10px] text-blue-600 dark:text-blue-400" />
+                                <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-900 dark:text-teal-200 text-xs font-medium border border-teal-200 dark:border-teal-700">
+                                    <Icon className="fas fa-clock text-[10px] text-teal-700 dark:text-teal-400" />
                                     <span>
                                         {selectedSlots[0].time}–{getNextSlotTime(selectedSlots[selectedSlots.length - 1].time)}
                                         {' '}({Math.floor((selectedSlots.length * 30) / 60)}h {(selectedSlots.length * 30) % 60 ? `${(selectedSlots.length * 30) % 60}m` : ''})
@@ -1591,10 +1591,10 @@ const BookingModal = ({
                         </div>
 
                         {/* Calendar Grid Container */}
-                        <div ref={scrollContainerRef} className="hidden md:flex flex-1 overflow-y-auto relative select-none flex-col bg-white dark:bg-gray-800 transition-colors" aria-label="Visual week calendar">
+                        <div ref={scrollContainerRef} className="hidden md:flex flex-1 overflow-y-auto relative select-none flex-col bg-white dark:bg-[#111827] transition-colors" aria-label="Visual week calendar">
                             {/* Sticky Day Column Headers */}
-                            <div className="sticky top-0 z-20 flex border-b dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xs transition-colors">
-                                <div className="w-14 shrink-0 border-r dark:border-gray-700 p-1.5 text-center text-[11px] font-bold text-gray-400">
+                            <div className="sticky top-0 z-20 flex border-b dark:border-white/10 bg-white dark:bg-[#111827] shadow-xs transition-colors">
+                                <div className="w-14 shrink-0 border-r dark:border-white/10 p-1.5 text-center text-[11px] font-bold text-gray-400">
                                     Time
                                 </div>
                                 <div className="flex-1 grid grid-cols-7">
@@ -1602,11 +1602,11 @@ const BookingModal = ({
                                         const dateStr = formatDate(date);
                                         const isWatched = watchedDates.has(dateStr);
                                         return (
-                                            <div key={idx} className={`p-1.5 text-center border-r dark:border-gray-700 last:border-0 ${isToday(date) ? 'bg-blue-50/50 dark:bg-blue-900/20' : ''}`}>
+                                            <div key={idx} className={`p-1.5 text-center border-r dark:border-white/10 last:border-0 ${isToday(date) ? 'bg-teal-50/50 dark:bg-teal-900/20' : ''}`}>
                                                 <div className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-semibold">
                                                     {date.toLocaleDateString('en-US', { weekday: 'short' })}
                                                 </div>
-                                                <div className={`text-xs font-bold mt-0.5 flex items-center justify-center gap-1 ${isToday(date) ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-200'}`}>
+                                                <div className={`text-xs font-bold mt-0.5 flex items-center justify-center gap-1 ${isToday(date) ? 'text-teal-700 dark:text-teal-400' : 'text-gray-700 dark:text-gray-200'}`}>
                                                     <span>{date.getDate()}</span>
                                                     {isWatched && (
                                                         <span title={`Watching ${dateStr} for open slots`} aria-label={`Watching ${dateStr}`}>
@@ -1623,12 +1623,12 @@ const BookingModal = ({
                             {/* Full Height Grid */}
                             <div className="flex flex-1 relative" style={{ minHeight: `${TOTAL_GRID_HEIGHT}px` }}>
                                 {/* Time Labels Gutter */}
-                                <div className="w-14 shrink-0 border-r dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/20 select-none">
+                                <div className="w-14 shrink-0 border-r dark:border-white/10 bg-gray-50/50 dark:bg-[#0B1120]/20 select-none">
                                     {timeSlots.map((time, idx) => (
                                         <div
                                             key={idx}
                                             style={{ height: `${PIXELS_PER_30_MINS}px` }}
-                                            className="border-b dark:border-gray-700/50 text-[10px] text-gray-400 text-right pr-1.5 pt-0.5 font-mono"
+                                            className="border-b dark:border-white/10/50 text-[10px] text-gray-400 text-right pr-1.5 pt-0.5 font-mono"
                                         >
                                             {time.endsWith(':00') ? time : ''}
                                         </div>
@@ -1650,7 +1650,7 @@ const BookingModal = ({
                                                 key={dayIdx}
                                                 data-day-column="true"
                                                 data-date={dateStr}
-                                                className={`border-r dark:border-gray-700 last:border-0 relative ${isToday(date) ? 'bg-blue-50/10' : ''}`}
+                                                className={`border-r dark:border-white/10 last:border-0 relative ${isToday(date) ? 'bg-teal-50/10' : ''}`}
                                                 style={{ minHeight: `${TOTAL_GRID_HEIGHT}px` }}
                                             >
                                                 {/* Current Time Indicator on Today's Column */}
@@ -1683,17 +1683,17 @@ const BookingModal = ({
                                                                 onTouchEnd={handleGridTouchEnd}
                                                                 onTouchCancel={handleGridTouchEnd}
                                                                 style={{ height: `${PIXELS_PER_30_MINS}px` }}
-                                                                className={`transition-colors cursor-pointer relative border-b dark:border-gray-700/50 ${
+                                                                className={`transition-colors cursor-pointer relative border-b dark:border-white/10/50 ${
                                                                     time.endsWith(':00') ? 'border-b-gray-200 dark:border-b-gray-700' : 'border-b-gray-100 dark:border-b-gray-800/40'
                                                                 } ${
                                                                     isBooked ? 'bg-stripes-gray cursor-not-allowed opacity-40' : ''
                                                                 } ${
-                                                                    isPast && !isAdminOverride ? 'bg-gray-50/80 dark:bg-gray-800/40 cursor-not-allowed text-gray-300 dark:text-gray-600' : 'hover:bg-blue-50/30 dark:hover:bg-blue-900/10'
+                                                                    isPast && !isAdminOverride ? 'bg-gray-50/80 dark:bg-[#111827]/40 cursor-not-allowed text-gray-300 dark:text-gray-600' : 'hover:bg-teal-50/30 dark:hover:bg-teal-900/10'
                                                                 }`}
                                                             >
                                                                 {/* Highlight active selection while drawing */}
                                                                 {isSelecting && isSelected && (
-                                                                    <div className="h-full w-full bg-blue-500/25 border-l-2 border-l-blue-600 pointer-events-none"></div>
+                                                                    <div className="h-full w-full bg-teal-600/25 border-l-2 border-l-teal-700 pointer-events-none"></div>
                                                                 )}
                                                             </div>
                                                         );
@@ -1720,10 +1720,10 @@ const BookingModal = ({
                                                                     ${isPending
                                                                         ? 'bg-amber-100/90 dark:bg-amber-900/40 border-dashed border-amber-400 dark:border-amber-600 text-amber-950 dark:text-amber-100'
                                                                         : isOwnBooking
-                                                                            ? 'bg-blue-100 dark:bg-blue-900/60 border-blue-300 dark:border-blue-700'
+                                                                            ? 'bg-teal-100 dark:bg-teal-900/60 border-teal-300 dark:border-teal-700'
                                                                             : 'bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600'}
                                                                     ${canEdit ? 'hover:z-15 hover:shadow-md cursor-grab active:cursor-grabbing' : ''}
-                                                                    ${editingBooking && editingBooking.id === booking.ids[0] ? 'ring-2 ring-blue-500 z-20' : ''}
+                                                                    ${editingBooking && editingBooking.id === booking.ids[0] ? 'ring-2 ring-teal-500 z-20' : ''}
                                                                     `}
                                                                 style={getEventStyle(booking)}
                                                                 onMouseDown={(e) => canMove && startInteraction(e, booking, 'move', 'existing')}
@@ -1740,21 +1740,21 @@ const BookingModal = ({
                                                             >
                                                                 {canResizeTop && (
                                                                     <div
-                                                                        className="touch-none absolute top-0 left-0 right-0 h-2 cursor-ns-resize z-25 opacity-0 group-hover:opacity-100 bg-blue-500/40 flex items-center justify-center transition-opacity"
+                                                                        className="touch-none absolute top-0 left-0 right-0 h-2 cursor-ns-resize z-25 opacity-0 group-hover:opacity-100 bg-teal-600/40 flex items-center justify-center transition-opacity"
                                                                         title="Drag to resize start time"
                                                                         onMouseDown={(e) => { e.stopPropagation(); startInteraction(e, booking, 'resize-top', 'existing'); }}
                                                                         onTouchStart={(e) => { e.stopPropagation(); handleBookingTouchStart(e, booking, 'resize-top'); }}
                                                                     >
-                                                                        <div className="w-6 h-0.5 rounded-full bg-blue-700 dark:bg-blue-200"></div>
+                                                                        <div className="w-6 h-0.5 rounded-full bg-blue-700 dark:bg-teal-200"></div>
                                                                     </div>
                                                                 )}
 
-                                                                <div className={`font-bold truncate pointer-events-none flex items-center gap-1 text-[11px] ${isPending ? 'text-amber-900 dark:text-amber-100' : isOwnBooking ? 'text-blue-900 dark:text-blue-100' : 'text-gray-800 dark:text-gray-200'}`}>
+                                                                <div className={`font-bold truncate pointer-events-none flex items-center gap-1 text-[11px] ${isPending ? 'text-amber-900 dark:text-amber-100' : isOwnBooking ? 'text-teal-900 dark:text-teal-100' : 'text-gray-800 dark:text-gray-200'}`}>
                                                                     {isPending && <Icon className="fas fa-clock text-amber-600 text-[9px]" />}
                                                                     <span className="truncate">{booking.user_name}</span>
                                                                     {isPending && <span className="text-[9px] text-amber-700 dark:text-amber-300 font-semibold shrink-0">(Pending)</span>}
                                                                 </div>
-                                                                <div className={`truncate text-[10px] pointer-events-none ${isPending ? 'text-amber-700 dark:text-amber-300' : isOwnBooking ? 'text-blue-700 dark:text-blue-300' : 'text-gray-600 dark:text-gray-400'}`}>{booking.project}</div>
+                                                                <div className={`truncate text-[10px] pointer-events-none ${isPending ? 'text-amber-700 dark:text-amber-300' : isOwnBooking ? 'text-teal-700 dark:text-teal-300' : 'text-gray-600 dark:text-gray-400'}`}>{booking.project}</div>
 
                                                                 {editingBooking && editingBooking.id === booking.ids[0] && (isAdmin || isOwnBooking) && (!isStarted || isAdminOverride) && (
                                                                     <button
@@ -1770,12 +1770,12 @@ const BookingModal = ({
 
                                                                 {canResizeBottom && (
                                                                     <div
-                                                                        className="touch-none absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize z-25 opacity-0 group-hover:opacity-100 bg-blue-500/40 flex items-center justify-center transition-opacity"
+                                                                        className="touch-none absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize z-25 opacity-0 group-hover:opacity-100 bg-teal-600/40 flex items-center justify-center transition-opacity"
                                                                         title="Drag to resize end time"
                                                                         onMouseDown={(e) => { e.stopPropagation(); startInteraction(e, booking, 'resize-bottom', 'existing'); }}
                                                                         onTouchStart={(e) => { e.stopPropagation(); handleBookingTouchStart(e, booking, 'resize-bottom'); }}
                                                                     >
-                                                                        <div className="w-6 h-0.5 rounded-full bg-blue-700 dark:bg-blue-200"></div>
+                                                                        <div className="w-6 h-0.5 rounded-full bg-blue-700 dark:bg-teal-200"></div>
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -1785,7 +1785,7 @@ const BookingModal = ({
                                                     {/* Interactive Draft Selection Window (Box) */}
                                                     {!editingBooking && !isSelecting && selectedSlots.length > 0 && selectedSlots[0].date === dateStr && !interaction && (
                                                         <div
-                                                            className="touch-none absolute rounded-md border-2 border-blue-600 dark:border-blue-400 bg-blue-500/25 dark:bg-blue-600/35 backdrop-blur-xs text-blue-950 dark:text-blue-100 shadow-md ring-2 ring-blue-500/20 flex flex-col justify-between overflow-hidden group select-none transition-shadow hover:shadow-lg cursor-grab active:cursor-grabbing z-25"
+                                                            className="touch-none absolute rounded-md border-2 border-teal-700 dark:border-teal-400 bg-teal-600/25 dark:bg-[#0F766E] dark:bg-teal-600/35 backdrop-blur-xs text-teal-950 dark:text-teal-100 shadow-md ring-2 ring-teal-500/20 flex flex-col justify-between overflow-hidden group select-none transition-shadow hover:shadow-lg cursor-grab active:cursor-grabbing z-25"
                                                             style={{
                                                                 top: `${((getMinutes(formStart || selectedSlots[0].time) - (START_HOUR * 60)) / 30) * PIXELS_PER_30_MINS}px`,
                                                                 height: `${(((getMinutes(formEnd || getNextSlotTime(selectedSlots[selectedSlots.length - 1].time)) - getMinutes(formStart || selectedSlots[0].time)) / 30) * PIXELS_PER_30_MINS) - 1}px`,
@@ -1821,7 +1821,7 @@ const BookingModal = ({
                                                         >
                                                             {/* Top Double-Arrow Resize Handle (↕) */}
                                                             <div
-                                                                className="touch-none h-2 w-full cursor-ns-resize bg-blue-600/30 hover:bg-blue-600 dark:bg-blue-400/40 dark:hover:bg-blue-400 transition-colors flex items-center justify-center shrink-0 z-30 group/top"
+                                                                className="touch-none h-2 w-full cursor-ns-resize bg-[#0F766E] dark:bg-teal-600/30 hover:bg-[#0F766E] dark:bg-teal-600 dark:bg-teal-400/40 dark:hover:bg-teal-400 transition-colors flex items-center justify-center shrink-0 z-30 group/top"
                                                                 title="Drag up/down to adjust start time"
                                                                 onMouseDown={(e) => {
                                                                     e.stopPropagation();
@@ -1850,28 +1850,28 @@ const BookingModal = ({
                                                                     startInteraction(e, draftObj, 'resize-top', 'draft');
                                                                 }}
                                                             >
-                                                                <div className="w-8 h-1 rounded-full bg-blue-700 dark:bg-blue-200 group-hover/top:scale-y-125 transition-transform"></div>
+                                                                <div className="w-8 h-1 rounded-full bg-blue-700 dark:bg-teal-200 group-hover/top:scale-y-125 transition-transform"></div>
                                                             </div>
 
                                                             {/* Draft Window Center Content */}
                                                             <div className="flex-1 px-1.5 py-0.5 flex flex-col justify-center min-h-0 pointer-events-none">
                                                                 <div className="flex items-center justify-between gap-1">
-                                                                    <span className="text-[11px] font-bold text-blue-950 dark:text-blue-100 truncate flex items-center gap-1">
-                                                                        <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0 animate-pulse"></span>
+                                                                    <span className="text-[11px] font-bold text-teal-950 dark:text-teal-100 truncate flex items-center gap-1">
+                                                                        <span className="w-1.5 h-1.5 rounded-full bg-[#0F766E] dark:bg-teal-600 dark:bg-teal-400 shrink-0 animate-pulse"></span>
                                                                         <span className="truncate">{formStart || selectedSlots[0].time}–{formEnd || getNextSlotTime(selectedSlots[selectedSlots.length - 1].time)}</span>
                                                                     </span>
-                                                                    <span className="text-[10px] font-semibold text-blue-900 dark:text-blue-200 shrink-0 opacity-85">
+                                                                    <span className="text-[10px] font-semibold text-teal-900 dark:text-teal-200 shrink-0 opacity-85">
                                                                         {Math.floor((selectedSlots.length * 30) / 60)}h {(selectedSlots.length * 30) % 60 ? `${(selectedSlots.length * 30) % 60}m` : ''}
                                                                     </span>
                                                                 </div>
-                                                                <div className="text-[10px] text-blue-800 dark:text-blue-200/90 truncate font-medium">
+                                                                <div className="text-[10px] text-teal-800 dark:text-teal-200/90 truncate font-medium">
                                                                     Draft &bull; {selectedProject}
                                                                 </div>
                                                             </div>
 
                                                             {/* Bottom Double-Arrow Resize Handle (↕) */}
                                                             <div
-                                                                className="touch-none h-2 w-full cursor-ns-resize bg-blue-600/30 hover:bg-blue-600 dark:bg-blue-400/40 dark:hover:bg-blue-400 transition-colors flex items-center justify-center shrink-0 z-30 group/bottom"
+                                                                className="touch-none h-2 w-full cursor-ns-resize bg-[#0F766E] dark:bg-teal-600/30 hover:bg-[#0F766E] dark:bg-teal-600 dark:bg-teal-400/40 dark:hover:bg-teal-400 transition-colors flex items-center justify-center shrink-0 z-30 group/bottom"
                                                                 title="Drag up/down to adjust end time"
                                                                 onMouseDown={(e) => {
                                                                     e.stopPropagation();
@@ -1900,7 +1900,7 @@ const BookingModal = ({
                                                                     startInteraction(e, draftObj, 'resize-bottom', 'draft');
                                                                 }}
                                                             >
-                                                                <div className="w-8 h-1 rounded-full bg-blue-700 dark:bg-blue-200 group-hover/bottom:scale-y-125 transition-transform"></div>
+                                                                <div className="w-8 h-1 rounded-full bg-blue-700 dark:bg-teal-200 group-hover/bottom:scale-y-125 transition-transform"></div>
                                                             </div>
                                                         </div>
                                                     )}
@@ -1910,7 +1910,7 @@ const BookingModal = ({
                                                         <div
                                                             className={`absolute border-2 rounded-lg p-1.5 text-xs overflow-hidden z-50 pointer-events-none shadow-xl transition-all
                                                                 ${interaction.isValid
-                                                                    ? 'bg-blue-100/95 dark:bg-blue-900/95 border-blue-600 dark:border-blue-400 text-blue-950 dark:text-blue-100 ring-2 ring-blue-500/30'
+                                                                    ? 'bg-teal-100/95 dark:bg-teal-900/95 border-teal-700 dark:border-teal-400 text-teal-950 dark:text-teal-100 ring-2 ring-teal-500/30'
                                                                     : 'bg-red-100/95 dark:bg-red-950/95 border-red-600 dark:border-red-400 text-red-950 dark:text-red-100 ring-2 ring-red-500/40 animate-pulse'
                                                                 }`}
                                                             style={{
@@ -1960,7 +1960,7 @@ const BookingModal = ({
                         onClick={(e) => { e.stopPropagation(); setIsMessageModalOpen(false); }}
                     >
                         <div ref={messageDialogRef} role="dialog" aria-modal="true" aria-labelledby="message-dialog-title" tabIndex={-1}
-                            className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto modal-scroll p-4 sm:p-6 border dark:border-gray-700"
+                            className="bg-white dark:bg-[#111827] rounded-lg shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto modal-scroll p-4 sm:p-6 border dark:border-white/10"
                             onClick={(e) => e.stopPropagation()}
                         >
                             <h3 id="message-dialog-title" className="text-lg font-bold text-gray-900 dark:text-white mb-4">Send Message to {editingBooking?.user_name || 'User'}</h3>

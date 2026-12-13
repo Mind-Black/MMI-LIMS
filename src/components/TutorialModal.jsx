@@ -150,19 +150,19 @@ const TutorialModal = ({ isOpen, onClose, isAdmin = false, onNavigate, onOpenPri
                 aria-labelledby="tutorial-modal-title"
                 aria-describedby="tutorial-step-body"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-xl w-full border dark:border-gray-700 max-h-[92dvh] overflow-y-auto modal-scroll flex flex-col"
+                className="bg-[var(--c3-surface)] rounded-2xl shadow-2xl max-w-xl w-full border border-[var(--c3-border)] max-h-[92dvh] overflow-y-auto modal-scroll flex flex-col"
             >
                 {/* Header */}
-                <div className="flex justify-between items-center gap-3 border-b dark:border-gray-700 px-4 sm:px-6 py-3.5 sm:py-4">
+                <div className="flex justify-between items-center gap-3 border-b border-[var(--c3-border)] px-4 sm:px-6 py-3.5 sm:py-4">
                     <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl shrink-0">
+                        <div className="w-10 h-10 rounded-lg bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center text-xl shrink-0">
                             <Icon className="fas fa-graduation-cap" />
                         </div>
                         <div className="min-w-0">
-                            <h2 id="tutorial-modal-title" className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                            <h2 id="tutorial-modal-title" className="text-lg font-bold text-[var(--c3-ink)]">
                                 Quick-start tutorial
                             </h2>
-                            <p className="text-xs text-gray-500 dark:text-gray-400" aria-live="polite">
+                            <p className="text-xs text-[var(--c3-muted)]" aria-live="polite">
                                 Step {index + 1} of {steps.length}
                             </p>
                         </div>
@@ -180,22 +180,22 @@ const TutorialModal = ({ isOpen, onClose, isAdmin = false, onNavigate, onOpenPri
                 {/* Step content */}
                 <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-4 sm:min-h-[260px]">
                     <div className="flex items-start gap-3">
-                        <div className="w-12 h-12 rounded-full bg-blue-600 text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
+                        <div className="w-12 h-12 rounded-full bg-[#0F766E] dark:bg-teal-600 text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
                             <Icon className={`fas ${step.icon}`} />
                         </div>
                         <div className="min-w-0">
-                            <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100">{step.title}</h3>
-                            <p id="tutorial-step-body" className="text-sm text-gray-600 dark:text-gray-300 mt-1 leading-relaxed">
+                            <h3 className="text-base sm:text-lg font-bold text-[var(--c3-ink)]">{step.title}</h3>
+                            <p id="tutorial-step-body" className="text-sm text-[var(--c3-secondary)] mt-1 leading-relaxed">
                                 {step.body}
                             </p>
                         </div>
                     </div>
 
                     {step.bullets.length > 0 && (
-                        <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900/50 border dark:border-gray-700 rounded-lg p-4">
+                        <ul className="space-y-2 text-sm text-[var(--c3-secondary)] bg-[var(--c3-surface-muted)]/60 border border-[var(--c3-border)] rounded-xl p-4">
                             {step.bullets.map(text => (
                                 <li key={text} className="flex gap-2 leading-relaxed">
-                                    <Icon className="fas fa-check-circle text-blue-600 dark:text-blue-400 shrink-0 mt-1 text-xs" />
+                                    <Icon className="fas fa-check-circle text-[var(--c3-teal)] shrink-0 mt-1 text-xs" />
                                     <span>{text}</span>
                                 </li>
                             ))}
@@ -209,7 +209,7 @@ const TutorialModal = ({ isOpen, onClose, isAdmin = false, onNavigate, onOpenPri
                                     key={action.label}
                                     type="button"
                                     onClick={() => runAction(action)}
-                                    className="btn btn-secondary btn-sm flex items-center gap-1.5 text-blue-600 dark:text-blue-400"
+                                    className="btn btn-secondary btn-sm flex items-center gap-1.5 text-[var(--c3-teal)]"
                                 >
                                     <span>{action.label}</span>
                                     <Icon className="fas fa-arrow-right text-xs" />
@@ -220,7 +220,7 @@ const TutorialModal = ({ isOpen, onClose, isAdmin = false, onNavigate, onOpenPri
                 </div>
 
                 {/* Footer */}
-                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t dark:border-gray-700 px-4 sm:px-6 py-3.5 sm:py-4">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-[var(--c3-border)] px-4 sm:px-6 py-3.5 sm:py-4">
                     <div className="flex items-center justify-center gap-1.5" role="group" aria-label="Tutorial steps">
                         {steps.map((s, i) => (
                             <button
@@ -231,7 +231,7 @@ const TutorialModal = ({ isOpen, onClose, isAdmin = false, onNavigate, onOpenPri
                                 aria-current={i === index ? 'step' : undefined}
                                 className="min-w-[28px] min-h-[40px] flex items-center justify-center cursor-pointer"
                             >
-                                <span className={`block h-2.5 rounded-full transition-all ${i === index ? 'w-6 bg-blue-600' : 'w-2.5 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500'}`} />
+                                <span className={`block h-2.5 rounded-full transition-all ${i === index ? 'w-6 bg-[var(--c3-teal)]' : 'w-2.5 bg-gray-300 dark:bg-slate-600 hover:bg-gray-400 dark:hover:bg-slate-500'}`} />
                             </button>
                         ))}
                     </div>

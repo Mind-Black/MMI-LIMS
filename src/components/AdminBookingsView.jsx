@@ -35,7 +35,7 @@ const SortIcon = ({ active, direction }) => {
     }
     return (
         <Icon
-            className={`fas ${direction === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} text-[11px] text-blue-600 dark:text-blue-400 shrink-0`}
+            className={`fas ${direction === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} text-[11px] text-teal-700 dark:text-teal-400 shrink-0`}
         />
     );
 };
@@ -187,7 +187,7 @@ const AdminBookingsView = ({
             {/* Page Header */}
             <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800/60">
+                    <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-800/60">
                         <Icon className="fas fa-list-alt text-lg" />
                     </div>
                     <div className="min-w-0">
@@ -228,13 +228,13 @@ const AdminBookingsView = ({
                     type="button"
                     onClick={() => setFilterStatus('all')}
                     aria-pressed={filterStatus === 'all'}
-                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-blue-500 ${
-                        filterStatus === 'all' ? 'ring-2 ring-blue-500/25' : 'hover:shadow-md'
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-teal-600 ${
+                        filterStatus === 'all' ? 'ring-2 ring-teal-500/25' : 'hover:shadow-md'
                     }`}
                 >
                     <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Matching Bookings</span>
-                        <Icon className="fas fa-calendar-check text-blue-500 text-xs" />
+                        <Icon className="fas fa-calendar-check text-teal-600 text-xs" />
                     </div>
                     <div className="mt-1.5 flex items-baseline gap-2">
                         <span className="text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">{totalCount}</span>
@@ -335,7 +335,7 @@ const AdminBookingsView = ({
                     <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                         <div>
                             <span className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Status</span>
-                            <div className="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-1 gap-1 w-full sm:w-auto">
+                            <div className="inline-flex rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#0B1120] p-1 gap-1 w-full sm:w-auto">
                                 {[
                                     { id: 'all', label: 'All' },
                                     { id: 'confirmed', label: 'Confirmed' },
@@ -350,7 +350,7 @@ const AdminBookingsView = ({
                                             onClick={() => setFilterStatus(opt.id)}
                                             className={`flex-1 sm:flex-none min-h-[38px] sm:min-h-[30px] px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                                                 active
-                                                    ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-xs'
+                                                    ? 'bg-white dark:bg-[#111827] text-teal-700 dark:text-teal-400 shadow-xs'
                                                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                                             }`}
                                         >
@@ -371,7 +371,7 @@ const AdminBookingsView = ({
                                 <Icon className="fas fa-sliders-h text-xs" />
                                 <span>Date &amp; Tool Filters</span>
                                 {secondaryFilterCount > 0 && (
-                                    <span className="bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                    <span className="bg-[#0F766E] dark:bg-teal-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
                                         {secondaryFilterCount}
                                     </span>
                                 )}
@@ -382,7 +382,7 @@ const AdminBookingsView = ({
                 </div>
 
                 {/* Collapsible on mobile (< md), always visible on md+ */}
-                <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} md:block pt-3 border-t border-gray-100 dark:border-gray-700/70 space-y-3`}>
+                <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} md:block pt-3 border-t border-gray-100 dark:border-white/10/70 space-y-3`}>
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 mr-1">Quick range:</span>
                         {[
@@ -398,8 +398,8 @@ const AdminBookingsView = ({
                                 onClick={() => onApplyDatePreset(preset.id)}
                                 className={`min-h-[44px] sm:min-h-[32px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
                                     activePreset === preset.id
-                                        ? 'bg-blue-600 text-white border-blue-600'
-                                        : 'bg-blue-50/70 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border-blue-200/70 dark:border-blue-800/60 hover:bg-blue-100 dark:hover:bg-blue-900/40'
+                                        ? 'bg-[#0F766E] dark:bg-teal-600 text-white border-teal-700'
+                                        : 'bg-teal-50/70 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 border-teal-200/70 dark:border-teal-800/60 hover:bg-teal-100 dark:hover:bg-teal-900/40'
                                 }`}
                             >
                                 {preset.label}
@@ -409,7 +409,7 @@ const AdminBookingsView = ({
                             <button
                                 type="button"
                                 onClick={onClearFilters}
-                                className="min-h-[44px] sm:min-h-[32px] px-3 rounded-lg text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer ml-auto"
+                                className="min-h-[44px] sm:min-h-[32px] px-3 rounded-lg text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#161F33] cursor-pointer ml-auto"
                             >
                                 Clear filters
                             </button>
@@ -462,7 +462,7 @@ const AdminBookingsView = ({
 
                 {/* Active Filter Chips */}
                 {hasActiveFilters && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-gray-700/70 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-white/10/70 text-xs">
                         <span className="text-gray-500 dark:text-gray-400 font-medium mr-1">Active:</span>
                         {filterUserName.trim() && (
                             <button
@@ -551,7 +551,7 @@ const AdminBookingsView = ({
                     <>
                         {/* Mobile Sort Strip & Cards (< lg) */}
                         <div className="lg:hidden">
-                            <div className="px-4 py-3 bg-gray-50/80 dark:bg-gray-900/60 border-b dark:border-gray-700 flex items-center justify-between gap-2">
+                            <div className="px-4 py-3 bg-gray-50/80 dark:bg-[#0B1120]/60 border-b dark:border-white/10 flex items-center justify-between gap-2">
                                 <label htmlFor="mobile-bookings-sort" className="text-xs font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
                                     <span>Sort:</span>
                                     <select
@@ -572,7 +572,7 @@ const AdminBookingsView = ({
                                 </span>
                             </div>
 
-                            <div className="divide-y dark:divide-gray-700">
+                            <div className="divide-y dark:divide-white/10">
                                 {sortedBookings.map(b => {
                                     const past = isBookingPast(b);
                                     const live = isBookingInProgress(b);
@@ -581,7 +581,7 @@ const AdminBookingsView = ({
                                     const accentClass = pending
                                         ? 'border-l-4 border-l-amber-500'
                                         : live
-                                            ? 'border-l-4 border-l-blue-500'
+                                            ? 'border-l-4 border-l-teal-600'
                                             : past
                                                 ? 'border-l-4 border-l-gray-300 dark:border-l-gray-600'
                                                 : 'border-l-4 border-l-emerald-500';
@@ -594,7 +594,7 @@ const AdminBookingsView = ({
                                                         {b.tool_name}
                                                     </div>
                                                     {toolMeta?.category && (
-                                                        <span className="inline-block mt-0.5 text-[11px] font-semibold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded">
+                                                        <span className="inline-block mt-0.5 text-[11px] font-semibold bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded">
                                                             {toolMeta.category}
                                                         </span>
                                                     )}
@@ -612,23 +612,23 @@ const AdminBookingsView = ({
                                                         </span>
                                                     )}
                                                     {live && (
-                                                        <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full">
+                                                        <span className="text-[10px] font-bold uppercase text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-900/30 px-2 py-0.5 rounded-full">
                                                             In Progress
                                                         </span>
                                                     )}
                                                 </div>
                                             </div>
 
-                                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-700/70 text-xs">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-[#0B1120]/50 border border-gray-100 dark:border-white/10/70 text-xs">
                                                 <span className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                                                    <Icon className="fas fa-calendar-day text-blue-500 text-[11px]" />
+                                                    <Icon className="fas fa-calendar-day text-teal-600 text-[11px]" />
                                                     <span>{formatDisplayDate(b.date)}</span>
                                                     <span className="text-gray-400 font-normal">({b.date})</span>
                                                 </span>
                                                 <span className="font-mono font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-1.5">
                                                     <Icon className="fas fa-clock text-gray-400 text-[11px]" />
                                                     <span>{b.startTime} – {b.endTime}</span>
-                                                    <span className="font-sans text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-gray-800 border dark:border-gray-700 text-gray-600 dark:text-gray-300">
+                                                    <span className="font-sans text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-[#111827] border dark:border-white/10 text-gray-600 dark:text-gray-300">
                                                         {formatDurationHours(b.startTime, b.endTime)}
                                                     </span>
                                                 </span>
@@ -695,17 +695,17 @@ const AdminBookingsView = ({
                         <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label="All bookings table">
                             <table className="w-full text-left border-separate border-spacing-0 text-sm">
                                 <caption className="sr-only">All laboratory bookings</caption>
-                                <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 z-10">
+                                <thead className="bg-gray-50 dark:bg-[#0B1120] sticky top-0 z-10">
                                     <tr>
                                         <th
                                             scope="col"
                                             aria-sort={sortKey === 'date' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                            className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                            className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                         >
                                             <button
                                                 type="button"
                                                 onClick={() => handleSortColumn('date', 'Date & Time')}
-                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                             >
                                                 <span>Date &amp; Time</span>
                                                 <SortIcon active={sortKey === 'date'} direction={sortDir} />
@@ -714,12 +714,12 @@ const AdminBookingsView = ({
                                         <th
                                             scope="col"
                                             aria-sort={sortKey === 'tool' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                            className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                            className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                         >
                                             <button
                                                 type="button"
                                                 onClick={() => handleSortColumn('tool', 'Equipment')}
-                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                             >
                                                 <span>Equipment</span>
                                                 <SortIcon active={sortKey === 'tool'} direction={sortDir} />
@@ -728,35 +728,35 @@ const AdminBookingsView = ({
                                         <th
                                             scope="col"
                                             aria-sort={sortKey === 'user' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                            className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                            className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                         >
                                             <button
                                                 type="button"
                                                 onClick={() => handleSortColumn('user', 'User')}
-                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                             >
                                                 <span>User</span>
                                                 <SortIcon active={sortKey === 'user'} direction={sortDir} />
                                             </button>
                                         </th>
-                                        <th scope="col" className="border-b dark:border-gray-700 px-4 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                        <th scope="col" className="border-b dark:border-white/10 px-4 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                             Project
                                         </th>
                                         <th
                                             scope="col"
                                             aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                            className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                            className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                         >
                                             <button
                                                 type="button"
                                                 onClick={() => handleSortColumn('status', 'Status')}
-                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                                className="group w-full min-h-[40px] px-4 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                             >
                                                 <span>Status</span>
                                                 <SortIcon active={sortKey === 'status'} direction={sortDir} />
                                             </button>
                                         </th>
-                                        <th scope="col" className="border-b dark:border-gray-700 px-4 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
+                                        <th scope="col" className="border-b dark:border-white/10 px-4 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
                                             Actions
                                         </th>
                                     </tr>
@@ -771,18 +771,18 @@ const AdminBookingsView = ({
                                         return (
                                             <tr
                                                 key={b.ids[0]}
-                                                className={`hover:bg-blue-50/30 dark:hover:bg-blue-900/10 transition-colors ${
+                                                className={`hover:bg-teal-50/30 dark:hover:bg-teal-900/10 transition-colors ${
                                                     past ? 'opacity-80' : ''
                                                 }`}
                                             >
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
                                                     <div className="flex items-center gap-2">
                                                         <span className="font-semibold text-gray-900 dark:text-gray-100">
                                                             {formatDisplayDate(b.date)}
                                                         </span>
                                                         {live && (
-                                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 rounded-full">
-                                                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-teal-700 dark:text-teal-300 bg-teal-100 dark:bg-teal-900/40 px-1.5 py-0.5 rounded-full">
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-pulse" />
                                                                 Live
                                                             </span>
                                                         )}
@@ -795,17 +795,17 @@ const AdminBookingsView = ({
                                                         <span className="text-gray-400">{b.date}</span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-gray-700/70">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70">
                                                     <div className="font-semibold text-gray-900 dark:text-gray-100">
                                                         {b.tool_name}
                                                     </div>
                                                     {toolMeta?.category && (
-                                                        <span className="inline-block mt-0.5 text-[11px] font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded">
+                                                        <span className="inline-block mt-0.5 text-[11px] font-medium bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-1.5 py-0.5 rounded">
                                                             {toolMeta.category}
                                                         </span>
                                                     )}
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-gray-700/70">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70">
                                                     <div className="flex items-center gap-2.5">
                                                         <span
                                                             aria-hidden="true"
@@ -818,13 +818,13 @@ const AdminBookingsView = ({
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-gray-700/70 text-xs text-gray-600 dark:text-gray-300">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 text-xs text-gray-600 dark:text-gray-300">
                                                     <span className="inline-flex items-center gap-1.5">
                                                         <Icon className="fas fa-folder text-gray-400 text-[11px]" />
                                                         <span>{b.project || 'General'}</span>
                                                     </span>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
                                                     <div className="flex items-center gap-1.5">
                                                         {pending ? (
                                                             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-700">
@@ -844,7 +844,7 @@ const AdminBookingsView = ({
                                                         )}
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 text-right whitespace-nowrap">
                                                     <div className="inline-flex items-center justify-end gap-1.5">
                                                         {pending && onConfirmApproval && onRejectApproval && (
                                                             <>
@@ -900,7 +900,7 @@ const AdminBookingsView = ({
                 )}
 
                 {/* Pagination Footer */}
-                <div className="px-4 py-3 border-t dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/40 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
+                <div className="px-4 py-3 border-t dark:border-white/10 bg-gray-50/70 dark:bg-[#0B1120]/40 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-gray-700 dark:text-gray-300">
                     <span className="tabular-nums font-medium">
                         {totalCount ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, totalCount)} of ${totalCount}` : '0 bookings'}
                     </span>

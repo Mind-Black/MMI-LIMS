@@ -92,7 +92,7 @@ const LicensePills = ({ licenses, toolLicenses }) => {
                 </span>
             )}
             {counts.level_2 > 0 && (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-blue-100 dark:bg-blue-900/35 text-blue-800 dark:text-blue-300 tabular-nums">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-teal-100 dark:bg-teal-900/35 text-teal-800 dark:text-teal-300 tabular-nums">
                     {counts.level_2} L-II
                 </span>
             )}
@@ -619,7 +619,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
             {/* Page Header */}
             <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800/60">
+                    <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-800/60">
                         <Icon className="fas fa-users-cog text-lg" />
                     </div>
                     <div className="min-w-0">
@@ -647,13 +647,13 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                     type="button"
                     onClick={() => { setApprovalFilter('all'); setRoleFilter('all'); }}
                     aria-pressed={approvalFilter === 'all' && roleFilter === 'all'}
-                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-blue-500 ${
-                        approvalFilter === 'all' && roleFilter === 'all' ? 'ring-2 ring-blue-500/25' : 'hover:shadow-md'
+                    className={`card p-3.5 text-left transition-all cursor-pointer border-l-4 border-l-teal-600 ${
+                        approvalFilter === 'all' && roleFilter === 'all' ? 'ring-2 ring-teal-500/25' : 'hover:shadow-md'
                     }`}
                 >
                     <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">Directory Users</span>
-                        <Icon className="fas fa-users-cog text-blue-500 text-xs" />
+                        <Icon className="fas fa-users-cog text-teal-600 text-xs" />
                     </div>
                     <div className="mt-1.5 text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
                         {directoryStats.total}{hasMore ? '+' : ''}
@@ -799,7 +799,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                         <button
                             type="button"
                             onClick={clearDirectoryFilters}
-                            className="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer min-h-[32px] px-1"
+                            className="text-teal-700 dark:text-teal-400 hover:underline font-semibold cursor-pointer min-h-[32px] px-1"
                         >
                             Clear filters
                         </button>
@@ -813,19 +813,19 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                 <div className={selectedUser ? 'lg:col-span-7 min-w-0 space-y-4' : 'space-y-4'}>
                     <div className="card overflow-hidden">
                         {/* Mobile User Cards (< lg) */}
-                        <div className="lg:hidden divide-y dark:divide-gray-700">
+                        <div className="lg:hidden divide-y dark:divide-white/10">
                             {filteredUsers.map(u => {
                                 const isSelected = selectedUser?.id === u.id;
                                 const roleBadge = getRoleBadgeProps(u);
                                 return (
                                     <div
                                         key={u.id}
-                                        className={`p-4 space-y-3 text-sm text-gray-700 dark:text-gray-200 transition-colors ${isSelected ? 'bg-blue-50/70 dark:bg-blue-900/20 border-l-4 border-l-blue-600 dark:border-l-blue-400' : ''}`}
+                                        className={`p-4 space-y-3 text-sm text-gray-700 dark:text-gray-200 transition-colors ${isSelected ? 'bg-teal-50/70 dark:bg-teal-900/20 border-l-4 border-l-teal-700 dark:border-l-teal-400' : ''}`}
                                     >
                                         <div className="flex items-start gap-3">
                                             <div
                                                 aria-hidden="true"
-                                                className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0"
+                                                className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-xs shrink-0"
                                             >
                                                 {getUserInitials(u)}
                                             </div>
@@ -856,7 +856,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-2 bg-gray-50/80 dark:bg-gray-900/40 px-3 py-2 rounded-lg border border-gray-100 dark:border-gray-700/70">
+                                        <div className="flex items-center justify-between gap-2 bg-gray-50/80 dark:bg-[#0B1120]/40 px-3 py-2 rounded-lg border border-gray-100 dark:border-white/10/70">
                                             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Equipment:</span>
                                             <LicensePills licenses={u.licenses} toolLicenses={u.tool_licenses} />
                                         </div>
@@ -888,26 +888,26 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                         <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label="User directory table">
                             <table className="w-full text-left border-separate border-spacing-0 text-sm">
                                 <caption className="sr-only">Laboratory user directory</caption>
-                                <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 z-10 transition-colors">
+                                <thead className="bg-gray-50 dark:bg-[#0B1120] sticky top-0 z-10 transition-colors">
                                     <tr>
-                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                        <th scope="col" className="p-3.5 border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                             Name
                                         </th>
                                         {!selectedUser && (
-                                            <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                            <th scope="col" className="p-3.5 border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                                 Job Title
                                             </th>
                                         )}
-                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                        <th scope="col" className="p-3.5 border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                             Role
                                         </th>
-                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                        <th scope="col" className="p-3.5 border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                             Status
                                         </th>
-                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                        <th scope="col" className="p-3.5 border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                             Equipment Access Levels
                                         </th>
-                                        <th scope="col" className="p-3.5 border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
+                                        <th scope="col" className="p-3.5 border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
                                             Action
                                         </th>
                                     </tr>
@@ -921,15 +921,15 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                 key={u.id}
                                                 className={`transition-colors ${
                                                     isSelected
-                                                        ? 'bg-blue-50/80 dark:bg-blue-900/25'
-                                                        : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                                                        ? 'bg-teal-50/80 dark:bg-teal-900/25'
+                                                        : 'hover:bg-gray-50 dark:hover:bg-[#161F33]/50'
                                                 }`}
                                             >
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70">
                                                     <div className="flex items-center gap-2.5 min-w-0">
                                                         <span
                                                             aria-hidden="true"
-                                                            className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0"
+                                                            className="w-8 h-8 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-xs shrink-0"
                                                         >
                                                             {getUserInitials(u)}
                                                         </span>
@@ -951,16 +951,16 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                     </div>
                                                 </td>
                                                 {!selectedUser && (
-                                                    <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 text-gray-600 dark:text-gray-400 text-xs">
+                                                    <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 text-gray-600 dark:text-gray-400 text-xs">
                                                         {u.job_title || <span className="text-gray-400 italic">—</span>}
                                                     </td>
                                                 )}
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
                                                     <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${roleBadge.className}`}>
                                                         {roleBadge.label}
                                                     </span>
                                                 </td>
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
                                                     {u.is_approved ? (
                                                         <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
                                                             Active
@@ -975,10 +975,10 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                         </button>
                                                     )}
                                                 </td>
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70">
                                                     <LicensePills licenses={u.licenses} toolLicenses={u.tool_licenses} />
                                                 </td>
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 text-right whitespace-nowrap">
                                                     <button
                                                         type="button"
                                                         onClick={() => toggleUserDetails(u)}
@@ -1030,18 +1030,18 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                         className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop lg:static lg:inset-auto lg:z-auto lg:bg-transparent lg:block lg:p-0 lg:col-span-5 lg:sticky lg:top-4"
                         onClick={(e) => { if (e.target === e.currentTarget) setSelectedUser(null); }}
                     >
-                        <div className="card w-full max-w-3xl lg:max-w-none max-h-[90dvh] lg:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-xl lg:rounded-xl pb-[env(safe-area-inset-bottom)] lg:pb-0 animate-fade-in border-t-4 border-t-blue-600 dark:border-t-blue-500">
+                        <div className="card w-full max-w-3xl lg:max-w-none max-h-[90dvh] lg:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-xl lg:rounded-xl pb-[env(safe-area-inset-bottom)] lg:pb-0 animate-fade-in border-t-4 border-t-teal-700 dark:border-t-teal-500">
                             {/* Mobile Sheet Handle */}
                             <div className="lg:hidden flex justify-center pt-2 pb-1 shrink-0" aria-hidden="true">
                                 <span className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-600" />
                             </div>
 
                             {/* Sticky Inspector Header */}
-                            <div className="px-4 sm:px-5 py-3.5 bg-white dark:bg-gray-800 border-b dark:border-gray-700 flex items-start justify-between gap-3 shrink-0">
+                            <div className="px-4 sm:px-5 py-3.5 bg-white dark:bg-[#111827] border-b dark:border-white/10 flex items-start justify-between gap-3 shrink-0">
                                 <div className="flex items-start gap-3 min-w-0 flex-1">
                                     <div
                                         aria-hidden="true"
-                                        className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-sm shrink-0"
+                                        className="w-10 h-10 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-sm shrink-0"
                                     >
                                         {getUserInitials(selectedUser)}
                                     </div>
@@ -1083,7 +1083,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                         <h3 id="inspector-licenses-heading" className="font-semibold text-sm text-gray-800 dark:text-gray-200">
                                             Equipment Access Levels
                                         </h3>
-                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 tabular-nums">
+                                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 tabular-nums">
                                             {countActiveLicenses(selectedUser.licenses)} active
                                         </span>
                                     </div>
@@ -1125,7 +1125,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                     </div>
 
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div className="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-0.5 gap-0.5">
+                                        <div className="inline-flex rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-[#0B1120] p-0.5 gap-0.5">
                                             {[
                                                 { id: 'all', label: 'All' },
                                                 { id: 'licensed', label: 'Licensed' },
@@ -1138,7 +1138,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                     onClick={() => setLicenseFilter(opt.id)}
                                                     className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer min-h-[32px] ${
                                                         licenseFilter === opt.id
-                                                            ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-xs font-semibold'
+                                                            ? 'bg-white dark:bg-[#111827] text-teal-700 dark:text-teal-400 shadow-xs font-semibold'
                                                             : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                                                     }`}
                                                 >
@@ -1153,7 +1153,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                             {equipmentSearch && (
                                                 <button
                                                     type="button"
-                                                    className="text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
+                                                    className="text-teal-700 dark:text-teal-400 hover:underline font-semibold cursor-pointer"
                                                     onClick={() => setEquipmentSearch('')}
                                                 >
                                                     Clear equipment search
@@ -1163,7 +1163,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                     </div>
 
                                     {visibleEquipment.length === 0 ? (
-                                        <p className="py-4 text-sm text-center text-gray-500 dark:text-gray-400 border border-dashed dark:border-gray-700 rounded-lg">
+                                        <p className="py-4 text-sm text-center text-gray-500 dark:text-gray-400 border border-dashed dark:border-white/10 rounded-lg">
                                             {tools.length ? 'No equipment matches your search.' : 'No equipment available.'}
                                         </p>
                                     ) : (
@@ -1194,7 +1194,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                 return (
                                                     <li
                                                         key={tool.id}
-                                                        className="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-900/30 space-y-2"
+                                                        className="p-3 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50/60 dark:bg-[#0B1120]/30 space-y-2"
                                                     >
                                                         <div className="flex flex-wrap justify-between items-start gap-2">
                                                             <div className="min-w-0">
@@ -1218,11 +1218,11 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                             Expiring in {licenseStatus.daysRemaining}d
                                                                         </span>
                                                                     ) : licenseStatus.expiresAt ? (
-                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 tabular-nums">
+                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-[#111827] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-white/10 tabular-nums">
                                                                             Exp {savedExpiryDate}
                                                                         </span>
                                                                     ) : (
-                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 dark:bg-[#111827] text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-white/10">
                                                                             No expiry
                                                                         </span>
                                                                     )
@@ -1236,13 +1236,13 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                         </div>
 
                                                         {/* 4-Option Segmented Control */}
-                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white dark:bg-gray-900 p-1.5 rounded-lg border dark:border-gray-700 text-xs">
+                                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white dark:bg-[#0B1120] p-1.5 rounded-lg border dark:border-white/10 text-xs">
                                                             <button
                                                                 type="button"
                                                                 disabled={savingLicense}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.NONE}
                                                                 onClick={() => applyTier(TOOL_ACCESS_LEVELS.NONE)}
-                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.NONE ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.NONE ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#161F33]'}`}
                                                                 title="No access granted"
                                                             >
                                                                 None
@@ -1346,7 +1346,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                     </span>
                                                                 )}
                                                                 {currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 && (
-                                                                    <span className="text-blue-700 dark:text-blue-300 flex items-center gap-1">
+                                                                    <span className="text-teal-700 dark:text-teal-300 flex items-center gap-1">
                                                                         <Icon className="fas fa-info-circle text-[10px] shrink-0" />
                                                                         Level II: User can book; reservations are held tentatively until confirmed by a Tool Responsible.
                                                                     </span>
@@ -1367,7 +1367,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                 </section>
 
                                 {/* Account Role Section */}
-                                <section aria-labelledby="inspector-role-heading" className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30 space-y-3">
+                                <section aria-labelledby="inspector-role-heading" className="p-4 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-[#0B1120]/30 space-y-3">
                                     <div className="flex items-center justify-between gap-2">
                                         <h3 id="inspector-role-heading" className="font-semibold text-sm text-gray-800 dark:text-gray-200">
                                             Account Role
@@ -1422,7 +1422,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                     Make Admin
                                                 </button>
                                             </div>
-                                            <div className="pt-3 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                            <div className="pt-3 border-t border-gray-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                                 <p className="text-xs text-gray-500 dark:text-gray-400">
                                                     {selectedUser.is_inventory_admin
                                                         ? 'Inventory Admins can manage inventory catalog items and lots.'
@@ -1512,16 +1512,16 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
             {/* Pending Invitations Section */}
             {(loadingInvitations || pendingInvitations.length > 0) && (
                 <section ref={invitationsRef} aria-label="Pending Invitations" className="card overflow-hidden">
-                    <div className="px-4 py-3 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex items-center justify-between">
+                    <div className="px-4 py-3 border-b dark:border-white/10 bg-gray-50 dark:bg-[#0B1120] flex items-center justify-between">
                         <h2 className="font-semibold text-sm text-gray-700 dark:text-gray-200 flex items-center gap-2">
-                            <Icon className="fas fa-paper-plane text-blue-600 dark:text-blue-400" />
+                            <Icon className="fas fa-paper-plane text-teal-700 dark:text-teal-400" />
                             Pending Invitations ({pendingInvitations.length})
                         </h2>
                     </div>
                     {loadingInvitations ? (
                         <div className="p-4 text-sm text-gray-500 dark:text-gray-400">Loading invitations...</div>
                     ) : (
-                        <div className="divide-y dark:divide-gray-700">
+                        <div className="divide-y dark:divide-white/10">
                             {pendingInvitations.map(inv => {
                                 const isExpired = inv.expires_at && new Date(inv.expires_at).getTime() <= Date.now();
                                 const isBusy = busyInvitationId === inv.id;
@@ -1540,7 +1540,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                             Expired
                                                         </span>
                                                     ) : (
-                                                        <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+                                                        <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300">
                                                             Pending
                                                         </span>
                                                     )}

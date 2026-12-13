@@ -89,19 +89,19 @@ export const RatePricingModal = ({ isOpen, onClose }) => {
                 aria-modal="true"
                 aria-labelledby="pricing-modal-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-4xl w-full p-4 sm:p-6 border dark:border-gray-700 max-h-[92dvh] overflow-y-auto modal-scroll space-y-5"
+                className="bg-[var(--c3-surface)] rounded-2xl shadow-2xl max-w-4xl w-full p-4 sm:p-6 border border-[var(--c3-border)] max-h-[92dvh] overflow-y-auto modal-scroll space-y-5"
             >
                 {/* Header */}
-                <div className="flex justify-between items-start border-b dark:border-gray-700 pb-3">
+                <div className="flex justify-between items-start border-b border-[var(--c3-border)] pb-3">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl shrink-0">
+                        <div className="w-10 h-10 rounded-lg bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center text-xl shrink-0">
                             <Icon className="fas fa-tags" />
                         </div>
                         <div>
-                            <h3 id="pricing-modal-title" className="text-lg sm:text-xl font-bold text-gray-900 dark:text-gray-100">
+                            <h3 id="pricing-modal-title" className="text-lg sm:text-xl font-bold text-[var(--c3-ink)]">
                                 Equipment Rate Categories & Access Modes
                             </h3>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            <p className="text-xs text-[var(--c3-muted)] mt-0.5">
                                 Materials Research & Nanotechnology Facility
                             </p>
                         </div>
@@ -158,8 +158,8 @@ export const RatePricingModal = ({ isOpen, onClose }) => {
                 {/* Primary Pricing Matrix Table */}
                 <div className="space-y-2">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                        <h4 className="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-                            <Icon className="fas fa-table text-blue-600 dark:text-blue-400" />
+                        <h4 className="text-sm font-bold text-[var(--c3-ink)] flex items-center gap-2">
+                            <Icon className="fas fa-table text-[var(--c3-teal)]" />
                             Hourly Service Rates Matrix (Excl. VAT)
                         </h4>
                         <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800">
@@ -169,21 +169,21 @@ export const RatePricingModal = ({ isOpen, onClose }) => {
 
                     <div className="sm:hidden space-y-3">
                         {tiers.map(t => (
-                            <div key={`mobile-tier-${t.category}`} className="p-4 rounded-lg border dark:border-gray-700 bg-white dark:bg-gray-800 space-y-3 shadow-sm">
-                                <div className="flex items-center justify-between border-b dark:border-gray-700 pb-2">
+                            <div key={`mobile-tier-${t.category}`} className="p-4 rounded-xl border border-[var(--c3-border)] bg-[var(--c3-surface)] space-y-3 shadow-xs">
+                                <div className="flex items-center justify-between border-b border-[var(--c3-border)] pb-2">
                                     <div className="flex items-center gap-2">
                                         <RateCategoryBadge rate={t.category} />
-                                        <span className="font-bold text-gray-900 dark:text-gray-100 text-sm">
+                                        <span className="font-bold text-[var(--c3-ink)] text-sm">
                                             Tier {t.category}
                                         </span>
                                     </div>
-                                    <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Hourly Rates</span>
+                                    <span className="text-xs text-[var(--c3-muted)] font-medium">Hourly Rates</span>
                                 </div>
                                 <div>
-                                    <h5 className="font-semibold text-sm text-gray-800 dark:text-gray-200">{t.title}</h5>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">{t.equipmentSummary}</p>
+                                    <h5 className="font-semibold text-sm text-[var(--c3-ink)]">{t.title}</h5>
+                                    <p className="text-xs text-[var(--c3-secondary)] mt-1 leading-relaxed">{t.equipmentSummary}</p>
                                 </div>
-                                <div className="grid grid-cols-3 gap-2 pt-2 border-t dark:border-gray-700 text-center">
+                                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--c3-border)] text-center">
                                     <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-2 rounded border border-emerald-100 dark:border-emerald-900/30">
                                         <div className="text-[10px] uppercase font-bold text-emerald-800 dark:text-emerald-300">External</div>
                                         <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">{t.external}</div>
@@ -201,9 +201,9 @@ export const RatePricingModal = ({ isOpen, onClose }) => {
                         ))}
                     </div>
 
-                    <div tabIndex={0} role="region" aria-label="Hourly service rates matrix" className="hidden sm:block overflow-x-auto border dark:border-gray-700 rounded-lg">
+                    <div tabIndex={0} role="region" aria-label="Hourly service rates matrix" className="hidden sm:block overflow-x-auto border border-[var(--c3-border)] rounded-xl">
                         <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                            <thead className="bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 text-gray-700 dark:text-gray-300">
+                            <thead className="bg-[var(--c3-surface-muted)]/70 border-b border-[var(--c3-border)] text-[var(--c3-secondary)]">
                                 <tr>
                                     <th className="p-3 font-semibold">Tier</th>
                                     <th className="p-3 font-semibold">Scope & Description</th>
@@ -278,9 +278,9 @@ export const RatePricingModal = ({ isOpen, onClose }) => {
                 </div>
 
                 {/* Operational Policy Notes */}
-                <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-900/60 border dark:border-gray-700 text-xs text-gray-600 dark:text-gray-400 space-y-2">
-                    <h5 className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                        <Icon className="fas fa-info-circle text-blue-500" />
+                <div className="p-4 rounded-xl bg-[var(--c3-surface-muted)]/60 border border-[var(--c3-border)] text-xs text-[var(--c3-secondary)] space-y-2">
+                    <h5 className="font-bold text-[var(--c3-ink)] flex items-center gap-1.5">
+                        <Icon className="fas fa-info-circle text-[var(--c3-teal)]" />
                         Usage, Licensing & Billing Guidelines
                     </h5>
                     <ul className="list-disc list-inside space-y-1.5 leading-relaxed">

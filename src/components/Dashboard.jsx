@@ -3,7 +3,6 @@ import { createBookings, updateBookingGroup, cancelBookingGroup, finishBookingEa
 import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react';
 import Icon from './Icon';
 import { supabase } from '../supabaseClient';
-import logo from '../assets/logo.svg';
 import {
     LAB_TIMEZONE,
     formatLocalDate,
@@ -102,25 +101,35 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
     const [refreshError, setRefreshError] = useState('');
     const [lastUpdated, setLastUpdated] = useState(null);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-        try {
-            return localStorage.getItem('mmi_sidebar_collapsed') === 'true';
-        } catch {
-            return false;
-        }
-    });
+    const [reservationsTab, setReservationsTab] = useState('upcoming');
+    const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+    const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+    const adminMenuRef = useRef(null);
+    const profileMenuRef = useRef(null);
 
-    const toggleSidebarCollapse = () => {
-        setIsSidebarCollapsed(prev => {
-            const next = !prev;
-            try {
-                localStorage.setItem('mmi_sidebar_collapsed', String(next));
-            } catch {
-                // Ignore storage errors
+    useEffect(() => {
+        if (!adminMenuOpen && !profileMenuOpen) return;
+        const handlePointerDown = (e) => {
+            if (adminMenuRef.current && !adminMenuRef.current.contains(e.target)) {
+                setAdminMenuOpen(false);
             }
-            return next;
-        });
-    };
+            if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+                setProfileMenuOpen(false);
+            }
+        };
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setAdminMenuOpen(false);
+                setProfileMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [adminMenuOpen, profileMenuOpen]);
 
     const [confirmModalOpen, setConfirmModalOpen] = useState(false);
     const [bookingIdToCancel, setBookingIdToCancel] = useState(null);
@@ -157,7 +166,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
     const [currentWeekStart, setCurrentWeekStart] = useState(() => getMonday(getVilniusNow().dateStr));
 
     const { showToast } = useToast();
-    const { theme, toggleTheme } = useTheme();
+    const { theme, setTheme, toggleTheme } = useTheme();
     const querySeqRef = useRef(0);
     const adminQuerySeqRef = useRef(0);
     const catalogLoadedRef = useRef(false);
@@ -359,6 +368,35 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 return acc + (durationMins > 0 ? durationMins / 60 : 0.5);
             }, 0);
     }, [myBookings, currentWeekStart]);
+
+    const upcomingBookings = useMemo(() => myBookings.filter(b => !isBookingPast(b)), [myBookings]);
+    const pastBookings = useMemo(() => myBookings.filter(b => isBookingPast(b)), [myBookings]);
+    const activeBooking = useMemo(
+        () => upcomingBookings.find(b => b.status === 'confirmed' && isBookingInProgress(b)) || null,
+        [upcomingBookings]
+    );
+    const heroBooking = activeBooking || nextBooking;
+    const operationalToolsCount = useMemo(() => tools.filter(t => t.status === 'up').length, [tools]);
+    const downTools = useMemo(() => tools.filter(t => t.status !== 'up'), [tools]);
+    const inUseToolIds = useMemo(() => {
+        const ids = new Set();
+        for (const b of allCalendarBookings) {
+            if (b.status === 'confirmed' && isBookingInProgress(b)) {
+                ids.add(String(b.tool_id));
+            }
+        }
+        return ids;
+    }, [allCalendarBookings]);
+    const userFullName = useMemo(
+        () => (profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : '') || user?.email || 'Researcher',
+        [profile, user]
+    );
+    const userInitials = useMemo(() => {
+        if (profile?.first_name || profile?.last_name) {
+            return `${(profile.first_name || '')[0] || ''}${(profile.last_name || '')[0] || ''}`.toUpperCase() || 'U';
+        }
+        return (user?.email?.[0] || 'U').toUpperCase();
+    }, [profile, user]);
 
     const totalPendingActions = useMemo(() => {
         return pendingRequests.length + pendingBookings.length;
@@ -822,7 +860,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
 
     if (loading && !lastUpdated) {
         return (
-            <div className="flex items-center justify-center h-dvh bg-gray-100 dark:bg-gray-900 transition-colors">
+            <div className="flex items-center justify-center h-dvh bg-[var(--c3-canvas)] text-[var(--c3-ink)] transition-colors">
                 <LoadingSpinner />
             </div>
         );
@@ -831,420 +869,679 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
     const handleNavigation = (tabName) => {
         setActiveTab(tabName);
         setIsSidebarOpen(false);
+        setAdminMenuOpen(false);
+        setProfileMenuOpen(false);
         const params = new URLSearchParams(window.location.search);
         params.set('view', tabName);
         window.history.pushState(null, '', `${window.location.pathname}?${params}${window.location.hash}`);
     };
 
+    const isAdminRouteActive = ['all_bookings', 'users', 'infrastructure'].includes(activeTab);
+
     return (
-        <div className="flex h-dvh bg-gray-100 dark:bg-gray-900 transition-colors">
-            {/* Mobile Sidebar Overlay */}
+        <div className="flex flex-col h-dvh overflow-hidden bg-[var(--c3-canvas)] text-[var(--c3-ink)] transition-colors">
+            {/* Mobile Slide-Over Drawer Backdrop */}
             {isSidebarOpen && (
                 <div
-                    className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+                    className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-40 lg:hidden"
                     onClick={() => setIsSidebarOpen(false)}
                 ></div>
             )}
 
-            {/* Sidebar */}
-            <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-gray-800 shadow-lg flex flex-col transition-all duration-300 ease-in-out lg:static lg:inset-auto ${isSidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible lg:visible lg:translate-x-0'} ${isSidebarCollapsed ? 'lg:w-20' : 'lg:w-64'}`}>
-                <div className="min-h-16 pt-[env(safe-area-inset-top)] flex items-center justify-center border-b border-blue-900 lims-header transition-colors px-3">
-                    <div className="font-bold text-xl tracking-wider flex items-center justify-center overflow-hidden">
-                        <img src={logo} alt="Logo" className="h-8 brightness-0 invert shrink-0" />
-                        {!isSidebarCollapsed && <span className="ml-2 truncate">MMI-LIMS</span>}
+            {/* Mobile Slide-Over Navigation Drawer (opened from bottom Menu button) */}
+            <aside
+                aria-label="Mobile drawer navigation"
+                className={`fixed inset-y-0 left-0 z-50 w-72 bg-[var(--c3-surface)] border-r border-[var(--c3-border)] shadow-2xl flex flex-col transition-transform duration-300 ease-in-out lg:hidden ${isSidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'}`}
+            >
+                <div className="min-h-14 pt-[env(safe-area-inset-top)] px-4 flex items-center justify-between border-b border-[var(--c3-border)]">
+                    <div className="font-bold text-base tracking-tight flex items-center gap-2 text-[var(--c3-ink)]">
+                        <span className="w-8 h-8 rounded-lg bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center">
+                            <Icon className="fas fa-microscope text-base" />
+                        </span>
+                        <span>MMI-LIMS</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setIsSidebarOpen(false)}
+                        aria-label="Close navigation menu"
+                        className="btn-icon text-[var(--c3-secondary)]"
+                    >
+                        <Icon className="fas fa-times text-base" />
+                    </button>
+                </div>
+
+                <div className="p-4 border-b border-[var(--c3-border)] bg-[var(--c3-surface-muted)]/60">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center font-bold text-xs shrink-0">
+                            {userInitials}
+                        </div>
+                        <div className="min-w-0">
+                            <div className="font-semibold text-sm text-[var(--c3-ink)] truncate">{userFullName}</div>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                <span className="text-[11px] font-medium text-[var(--c3-teal)]">{profile?.job_title || 'Researcher'}</span>
+                                {profile?.access_level === 'admin' && (
+                                    <span className={`${profile?.is_super_admin ? 'bg-purple-600' : 'bg-teal-700 dark:bg-teal-600'} text-white px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wider`}>
+                                        {profile?.is_super_admin ? 'SUPER ADMIN' : 'ADMIN'}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="text-[11px] text-[var(--c3-muted)] mt-2 flex items-center gap-1.5">
+                        <Icon className="fas fa-clock text-[10px]" />
+                        <span>Timezone: <strong className="text-[var(--c3-secondary)]">{LAB_TIMEZONE}</strong></span>
                     </div>
                 </div>
 
-                <div className={`p-4 border-b dark:border-gray-700 ${isSidebarCollapsed ? 'text-center px-2' : ''}`}>
-                    {!isSidebarCollapsed ? (
-                        <>
-                            <div className="text-xs text-gray-500 dark:text-gray-400">Logged in as</div>
-                            <div className="font-bold text-gray-800 dark:text-gray-200 truncate">
-                                {profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : user.email}
-                            </div>
-                            <div className="text-xs text-blue-600 dark:text-blue-400 font-semibold uppercase mt-1 flex items-center gap-1.5 flex-wrap">
-                                <span>{profile?.job_title || 'Researcher'}</span>
-                                {profile?.access_level === 'admin' && <span className={`${profile?.is_super_admin ? 'bg-purple-600' : 'bg-red-600'} text-white px-1.5 py-0.5 rounded text-[10px]`}>{profile?.is_super_admin ? 'SUPER ADMIN' : 'ADMIN'}</span>}
-                            </div>
-                            <div className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">
-                                Timezone: <span className="font-medium text-gray-600 dark:text-gray-300">{LAB_TIMEZONE}</span>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="flex flex-col items-center" title={`${profile ? `${profile.first_name || ''} ${profile.last_name || ''}` : user.email} (${profile?.job_title || 'Researcher'})`}>
-                            <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-sm shadow-xs">
-                                {profile?.first_name ? profile.first_name[0] : (user.email ? user.email[0].toUpperCase() : 'U')}
-                            </div>
-                            {profile?.access_level === 'admin' && (
-                                <span className={`mt-1 ${profile?.is_super_admin ? 'bg-purple-600' : 'bg-red-600'} text-white px-1 rounded text-[9px] font-bold`}>{profile?.is_super_admin ? 'SUP' : 'ADM'}</span>
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                {/* Navigation Links */}
-                <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto custom-scroll">
+                <nav className="flex-1 p-3 space-y-1 overflow-y-auto custom-scroll">
                     <button
+                        type="button"
                         onClick={() => handleNavigation('dashboard')}
-                        title="My Dashboard"
-                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition ${activeTab === 'dashboard' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60'}`}
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === 'dashboard' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)]'}`}
                     >
-                        <Icon className="fas fa-calendar-alt text-base text-center shrink-0" />
-                        {!isSidebarCollapsed && <span>My Dashboard</span>}
+                        <Icon className="fas fa-calendar-alt text-base shrink-0" />
+                        <span>My Dashboard</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => handleNavigation('tools')}
-                        title="Equipment List"
-                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition ${activeTab === 'tools' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60'}`}
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === 'tools' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)]'}`}
                     >
-                        <Icon className="fas fa-microscope text-base text-center shrink-0" />
-                        {!isSidebarCollapsed && <span>Equipment List</span>}
+                        <Icon className="fas fa-microscope text-base shrink-0" />
+                        <span>Equipment List</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => handleNavigation('inventory')}
-                        title="Lab Inventory"
-                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition ${activeTab === 'inventory' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60'}`}
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === 'inventory' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)]'}`}
                     >
-                        <Icon className="fas fa-flask text-base text-center shrink-0" />
-                        {!isSidebarCollapsed && <span>Inventory</span>}
+                        <Icon className="fas fa-flask text-base shrink-0" />
+                        <span>Inventory</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => { setIsPricingModalOpen(true); setIsSidebarOpen(false); }}
-                        title="Equipment Rates & Access Modes"
-                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60 cursor-pointer`}
+                        className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] cursor-pointer"
                     >
-                        <Icon className="fas fa-tags text-base text-center shrink-0 text-emerald-600 dark:text-emerald-400" />
-                        {!isSidebarCollapsed && <span>Rates & Pricing</span>}
+                        <Icon className="fas fa-tags text-base shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <span>Rates & Pricing</span>
                     </button>
                     <button
+                        type="button"
                         onClick={() => { setIsTutorialOpen(true); setIsSidebarOpen(false); }}
-                        title="Quick-start tutorial"
-                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60 cursor-pointer`}
+                        className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] cursor-pointer"
                     >
-                        <Icon className="fas fa-graduation-cap text-base text-center shrink-0 text-blue-600 dark:text-blue-400" />
-                        {!isSidebarCollapsed && <span>Tutorial</span>}
+                        <Icon className="fas fa-graduation-cap text-base shrink-0 text-[var(--c3-teal)]" />
+                        <span>Tutorial</span>
                     </button>
 
                     {profile?.access_level === 'admin' && (
                         <>
-                            <div className="pt-3 pb-1">
-                                {!isSidebarCollapsed ? (
-                                    <div className="px-4 text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
-                                        Administration
-                                    </div>
-                                ) : (
-                                    <div className="border-t dark:border-gray-700 my-2"></div>
-                                )}
+                            <div className="pt-3 pb-1 px-3.5 text-[11px] font-semibold text-[var(--c3-muted)] uppercase tracking-wider">
+                                Administration
                             </div>
                             <button
+                                type="button"
                                 onClick={() => handleNavigation('all_bookings')}
-                                title="All Bookings"
-                                className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition ${activeTab === 'all_bookings' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60'}`}
+                                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === 'all_bookings' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)]'}`}
                             >
-                                <Icon className="fas fa-list-alt text-base text-center shrink-0" />
-                                {!isSidebarCollapsed && <span>All Bookings</span>}
+                                <Icon className="fas fa-list-alt text-base shrink-0" />
+                                <span>All Bookings</span>
                             </button>
                             <button
+                                type="button"
                                 onClick={() => handleNavigation('users')}
-                                title="User Management"
-                                className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition ${activeTab === 'users' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60'}`}
+                                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === 'users' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)]'}`}
                             >
-                                <Icon className="fas fa-users-cog text-base text-center shrink-0" />
-                                {!isSidebarCollapsed && <span>User Management</span>}
+                                <Icon className="fas fa-users-cog text-base shrink-0" />
+                                <span>User Management</span>
                             </button>
                             <button
+                                type="button"
                                 onClick={() => handleNavigation('infrastructure')}
-                                title="Infrastructure"
-                                className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-4'} py-3 rounded-lg text-sm font-medium transition ${activeTab === 'infrastructure' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60'}`}
+                                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition cursor-pointer ${activeTab === 'infrastructure' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)]'}`}
                             >
-                                <Icon className="fas fa-server text-base text-center shrink-0" />
-                                {!isSidebarCollapsed && <span>Infrastructure</span>}
+                                <Icon className="fas fa-server text-base shrink-0" />
+                                <span>Infrastructure</span>
                             </button>
                         </>
                     )}
                 </nav>
 
-                <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t dark:border-gray-700 space-y-2">
-                    {/* Desktop Sidebar Collapse Toggle */}
+                <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[var(--c3-border)] space-y-1.5">
                     <button
-                        onClick={toggleSidebarCollapse}
-                        title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                        className={`hidden lg:flex w-full items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors`}
-                    >
-                        {!isSidebarCollapsed && <span>Collapse Sidebar</span>}
-                        <Icon className={`fas ${isSidebarCollapsed ? 'fa-chevron-right' : 'fa-chevron-left'} text-sm`} />
-                    </button>
-
-                    <button
+                        type="button"
                         onClick={toggleTheme}
                         aria-pressed={theme === 'dark'}
-                        aria-label={`Dark theme ${theme === 'dark' ? 'on' : 'off'}. Switch theme`}
-                        title={theme === 'dark' ? "Switch to light theme" : "Switch to dark theme"}
-                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3'} py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition`}
+                        className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] rounded-lg transition cursor-pointer"
                     >
-                        {!isSidebarCollapsed && <span>Dark Theme</span>}
-                        <Icon className={`fas ${theme === 'dark' ? 'fa-moon text-blue-400' : 'fa-sun text-yellow-500'}`} />
+                        <span>Dark Theme</span>
+                        <Icon className={`fas ${theme === 'dark' ? 'fa-moon text-teal-400' : 'fa-sun text-amber-500'}`} />
                     </button>
                     <button
+                        type="button"
                         onClick={onLogout}
-                        title="Sign Out"
-                        className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'} py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition`}
+                        className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition cursor-pointer"
                     >
-                        <Icon className="fas fa-sign-out-alt text-base text-center shrink-0" />
-                        {!isSidebarCollapsed && <span>Sign Out</span>}
+                        <Icon className="fas fa-sign-out-alt text-base shrink-0" />
+                        <span>Sign Out</span>
                     </button>
                 </div>
             </aside>
 
-            {/* Main Content */}
-            <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-                {/* Mobile Header */}
-                <header className="min-h-16 pt-[env(safe-area-inset-top)] bg-white dark:bg-gray-800 border-b dark:border-gray-700 flex items-center justify-between px-4 lg:hidden sticky top-0 z-30 shadow-xs">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                        <button
-                            onClick={() => setIsSidebarOpen(true)}
-                            aria-label="Open navigation menu"
-                            className="p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
-                        >
-                            <Icon className="fas fa-bars text-xl" />
-                        </button>
-                        <div className="flex items-center gap-2 font-bold text-base text-gray-800 dark:text-gray-100 min-w-0">
-                            <img src={logo} alt="Logo" className="h-6 w-auto shrink-0" />
-                            <span className="truncate">MMI-LIMS</span>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={handleOpenCalendarModal}
-                            className="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
-                            title="Subscribe to calendar feed (ICS)"
-                            aria-label="Subscribe to calendar feed"
-                        >
-                            <Icon className="fas fa-calendar-alt text-base" />
-                        </button>
-                        <button
-                            onClick={toggleTheme}
-                            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                            className="p-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
-                        >
-                            <Icon className={`fas ${theme === 'dark' ? 'fa-moon text-blue-400' : 'fa-sun text-yellow-500'} text-base`} />
-                        </button>
-                    </div>
-                </header>
+            {/* Desktop Unified Top Navigation Bar (Concept 3) */}
+            <header className="hidden lg:flex shrink-0 h-[58px] px-4 xl:px-7 items-center gap-4 xl:gap-7 bg-[var(--c3-surface)] border-b border-[var(--c3-border)] z-30 transition-colors">
+                <button
+                    type="button"
+                    onClick={() => handleNavigation('dashboard')}
+                    className="flex items-center gap-2.5 font-bold text-base xl:text-[17px] tracking-tight text-[var(--c3-ink)] shrink-0 cursor-pointer"
+                >
+                    <span className="w-8 h-8 rounded-lg bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center">
+                        <Icon className="fas fa-microscope text-base" />
+                    </span>
+                    <span>MMI-LIMS</span>
+                </button>
 
-                <main className="relative flex-1 overflow-y-auto p-3.5 sm:p-4 md:p-6 lg:p-8 pb-[calc(5.25rem+env(safe-area-inset-bottom))] scroll-pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8 lg:scroll-pb-8">
-                    {refreshError && <div role="alert" className="mb-4 p-3 rounded bg-amber-50 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 text-sm">
-                        Booking data may be out of date: {refreshError} <button onClick={() => fetchData(true, true)} className="underline ml-2">Retry</button>
-                    </div>}
-                    {/* TAB: DASHBOARD */}
-                    {activeTab === 'dashboard' && (
-                        <div className="space-y-6">
-                            {/* Top Stats & Quick Status Hub */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                {/* Next Booking Card */}
-                                <div className="card p-4 flex flex-col justify-between border-l-4 border-l-blue-600">
-                                    <div className="flex justify-between items-start">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Next Reservation</span>
-                                        <Icon className="fas fa-clock text-blue-600 dark:text-blue-400 text-sm" />
+                <nav aria-label="Main navigation" className="flex items-stretch gap-3 xl:gap-6 self-stretch min-w-0">
+                    <button
+                        type="button"
+                        onClick={() => handleNavigation('dashboard')}
+                        aria-current={activeTab === 'dashboard' ? 'page' : undefined}
+                        className={`flex items-center px-1 text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${activeTab === 'dashboard' ? 'text-[var(--c3-teal)] font-semibold shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-secondary)] font-medium hover:text-[var(--c3-ink)]'}`}
+                    >
+                        My Dashboard
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleNavigation('tools')}
+                        aria-current={activeTab === 'tools' ? 'page' : undefined}
+                        className={`flex items-center px-1 text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${activeTab === 'tools' ? 'text-[var(--c3-teal)] font-semibold shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-secondary)] font-medium hover:text-[var(--c3-ink)]'}`}
+                    >
+                        Equipment List
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleNavigation('inventory')}
+                        aria-current={activeTab === 'inventory' ? 'page' : undefined}
+                        className={`flex items-center px-1 text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${activeTab === 'inventory' ? 'text-[var(--c3-teal)] font-semibold shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-secondary)] font-medium hover:text-[var(--c3-ink)]'}`}
+                    >
+                        Inventory
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setIsPricingModalOpen(true)}
+                        className="flex items-center px-1 text-[13px] xl:text-sm whitespace-nowrap text-[var(--c3-secondary)] font-medium hover:text-[var(--c3-ink)] transition-colors cursor-pointer"
+                    >
+                        Rates & Pricing
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setIsTutorialOpen(true)}
+                        className="flex items-center px-1 text-[13px] xl:text-sm whitespace-nowrap text-[var(--c3-secondary)] font-medium hover:text-[var(--c3-ink)] transition-colors cursor-pointer"
+                    >
+                        Tutorial
+                    </button>
+
+                    {profile?.access_level === 'admin' && (
+                        <div ref={adminMenuRef} className="relative flex items-stretch">
+                            <button
+                                type="button"
+                                onClick={() => { setAdminMenuOpen(prev => !prev); setProfileMenuOpen(false); }}
+                                aria-expanded={adminMenuOpen}
+                                aria-haspopup="menu"
+                                className={`flex items-center gap-1 px-1 text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${isAdminRouteActive ? 'text-[var(--c3-teal)] font-semibold shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-secondary)] font-medium hover:text-[var(--c3-ink)]'}`}
+                            >
+                                <span>Admin</span>
+                                <Icon className={`fas fa-chevron-down text-[11px] transition-transform ${adminMenuOpen ? 'rotate-180' : ''}`} />
+                            </button>
+                            {adminMenuOpen && (
+                                <div
+                                    role="menu"
+                                    aria-label="Administration views"
+                                    className="absolute left-0 top-[52px] w-52 p-1.5 bg-[var(--c3-surface)] border border-[var(--c3-border)] rounded-xl shadow-lg z-50"
+                                >
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => handleNavigation('all_bookings')}
+                                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${activeTab === 'all_bookings' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] hover:text-[var(--c3-ink)]'}`}
+                                    >
+                                        <Icon className="fas fa-list-alt text-xs shrink-0" />
+                                        <span>All Bookings</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => handleNavigation('users')}
+                                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${activeTab === 'users' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] hover:text-[var(--c3-ink)]'}`}
+                                    >
+                                        <Icon className="fas fa-users-cog text-xs shrink-0" />
+                                        <span>User Management</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => handleNavigation('infrastructure')}
+                                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${activeTab === 'infrastructure' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] font-semibold' : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] hover:text-[var(--c3-ink)]'}`}
+                                    >
+                                        <Icon className="fas fa-server text-xs shrink-0" />
+                                        <span>Infrastructure</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </nav>
+
+                <div className="ml-auto flex items-center gap-2 xl:gap-3 shrink-0">
+                    <span
+                        title={`Lab timezone: ${LAB_TIMEZONE}`}
+                        className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--c3-surface-muted)] border border-[var(--c3-border)] text-xs text-[var(--c3-secondary)] font-medium"
+                    >
+                        <Icon className="fas fa-clock text-[11px] text-[var(--c3-muted)]" />
+                        <span>{LAB_TIMEZONE}</span>
+                    </span>
+
+                    <div
+                        role="group"
+                        aria-label="Color theme"
+                        className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--c3-surface-muted)] border border-[var(--c3-border)]"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setTheme('light')}
+                            aria-pressed={theme === 'light'}
+                            aria-label="Switch to light theme"
+                            title="Light theme"
+                            className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${theme === 'light' ? 'bg-[var(--c3-surface)] text-[var(--c3-teal)] shadow-xs' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
+                        >
+                            <Icon className="fas fa-sun text-xs" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setTheme('dark')}
+                            aria-pressed={theme === 'dark'}
+                            aria-label="Switch to dark theme"
+                            title="Dark theme"
+                            className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${theme === 'dark' ? 'bg-[var(--c3-surface)] text-[var(--c3-teal)] shadow-xs' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
+                        >
+                            <Icon className="fas fa-moon text-xs" />
+                        </button>
+                    </div>
+
+                    {totalPendingActions > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => handleNavigation(profile?.access_level === 'admin' ? 'all_bookings' : 'tools')}
+                            title={`${totalPendingActions} pending action(s) awaiting review`}
+                            aria-label={`${totalPendingActions} pending actions`}
+                            className="relative w-8 h-8 rounded-full border border-[var(--c3-border)] bg-[var(--c3-surface)] text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] hover:text-[var(--c3-teal)] flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                            <Icon className="fas fa-bell text-sm" />
+                            <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-600 border-2 border-[var(--c3-surface)] text-white text-[9px] font-bold leading-none flex items-center justify-center">
+                                {totalPendingActions}
+                            </span>
+                        </button>
+                    )}
+
+                    <div ref={profileMenuRef} className="relative">
+                        <button
+                            type="button"
+                            onClick={() => { setProfileMenuOpen(prev => !prev); setAdminMenuOpen(false); }}
+                            aria-expanded={profileMenuOpen}
+                            aria-haspopup="menu"
+                            className="flex items-center gap-2 py-1 pl-1 pr-2 rounded-full hover:bg-[var(--c3-surface-muted)] transition-colors cursor-pointer"
+                        >
+                            <span className="w-8 h-8 rounded-full bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center font-bold text-xs shrink-0">
+                                {userInitials}
+                            </span>
+                            <span className="hidden xl:inline text-xs font-semibold text-[var(--c3-ink)] max-w-[140px] truncate">
+                                {userFullName}
+                            </span>
+                            {profile?.access_level === 'admin' && (
+                                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide ${profile?.is_super_admin ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200' : 'bg-[var(--c3-surface-muted)] text-[var(--c3-secondary)] border border-[var(--c3-border)]'}`}>
+                                    {profile?.is_super_admin ? 'SUPER ADMIN' : 'ADMIN'}
+                                </span>
+                            )}
+                            <Icon className="fas fa-chevron-down text-[11px] text-[var(--c3-muted)]" />
+                        </button>
+
+                        {profileMenuOpen && (
+                            <div
+                                role="menu"
+                                aria-label="Account menu"
+                                className="absolute right-0 top-11 w-56 p-2 bg-[var(--c3-surface)] border border-[var(--c3-border)] rounded-xl shadow-lg z-50 space-y-1.5"
+                            >
+                                <div className="px-2.5 py-1.5 border-b border-[var(--c3-border)]">
+                                    <div className="font-semibold text-xs text-[var(--c3-ink)] truncate">{userFullName}</div>
+                                    <div className="text-[11px] text-[var(--c3-muted)] truncate">{profile?.job_title || 'Researcher'} · {LAB_TIMEZONE}</div>
+                                </div>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => { setProfileMenuOpen(false); handleOpenCalendarModal(); }}
+                                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] hover:text-[var(--c3-ink)] transition-colors cursor-pointer"
+                                >
+                                    <Icon className="fas fa-calendar-plus text-xs text-[var(--c3-teal)]" />
+                                    <span>Sync Calendar (ICS)</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={onLogout}
+                                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                                >
+                                    <Icon className="fas fa-sign-out-alt text-xs" />
+                                    <span>Sign Out</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </header>
+
+            {/* Mobile Top Header (Clean, no duplicate hamburger) */}
+            <header className="min-h-14 pt-[env(safe-area-inset-top)] bg-[var(--c3-surface)] border-b border-[var(--c3-border)] flex items-center justify-between px-3.5 lg:hidden shrink-0 z-30 transition-colors">
+                <button
+                    type="button"
+                    onClick={() => handleNavigation('dashboard')}
+                    className="flex items-center gap-2 font-bold text-base text-[var(--c3-ink)] min-w-0 cursor-pointer"
+                >
+                    <span className="w-7 h-7 rounded-lg bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center shrink-0">
+                        <Icon className="fas fa-microscope text-sm" />
+                    </span>
+                    <span className="truncate">MMI-LIMS</span>
+                </button>
+                <div className="flex items-center gap-1">
+                    <button
+                        type="button"
+                        onClick={handleOpenCalendarModal}
+                        className="p-2 text-[var(--c3-teal)] hover:bg-[var(--c3-teal-tint)] rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
+                        title="Subscribe to calendar feed (ICS)"
+                        aria-label="Subscribe to calendar feed"
+                    >
+                        <Icon className="fas fa-calendar-plus text-base" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={toggleTheme}
+                        aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+                        className="p-2 text-[var(--c3-secondary)] hover:bg-[var(--c3-surface-muted)] rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
+                    >
+                        <Icon className={`fas ${theme === 'dark' ? 'fa-moon text-teal-400' : 'fa-sun text-amber-500'} text-base`} />
+                    </button>
+                    {totalPendingActions > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => handleNavigation(profile?.access_level === 'admin' ? 'all_bookings' : 'tools')}
+                            aria-label={`${totalPendingActions} pending actions`}
+                            className="relative p-2 text-[var(--c3-secondary)] hover:bg-[var(--c3-surface-muted)] rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
+                        >
+                            <Icon className="fas fa-bell text-base" />
+                            <span className="absolute top-1.5 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-600 text-white text-[9px] font-bold flex items-center justify-center">
+                                {totalPendingActions}
+                            </span>
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => setIsSidebarOpen(true)}
+                        aria-label="Open account and navigation menu"
+                        className="ml-0.5 w-9 h-9 rounded-full bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center font-bold text-xs cursor-pointer"
+                    >
+                        {userInitials}
+                    </button>
+                </div>
+            </header>
+
+            {/* Single Scroll Main Workspace */}
+            <main className="relative flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 md:p-5 lg:px-7 lg:py-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] scroll-pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-6 lg:scroll-pb-6">
+                {refreshError && <div role="alert" className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-sm">
+                    Booking data may be out of date: {refreshError} <button type="button" onClick={() => fetchData(true, true)} className="underline ml-2 font-semibold cursor-pointer">Retry</button>
+                </div>}
+                {/* TAB: DASHBOARD */}
+                {activeTab === 'dashboard' && (
+                    <div className="space-y-4 max-w-[1440px] mx-auto">
+                        {/* Desktop Compact Horizontal Overview & Action Strip */}
+                        <section aria-label="Dashboard summary" className="hidden lg:flex card px-5 py-3 items-center justify-between gap-4">
+                            <div className="flex items-center min-w-0 divide-x divide-[var(--c3-divider)]">
+                                {/* Segment 1: Active Session / Next Reservation */}
+                                <div className="pr-5 min-w-0">
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">
+                                        {activeBooking ? 'Active Session' : 'Next Reservation'}
                                     </div>
-                                    <div className="mt-2 min-w-0">
-                                        {nextBooking ? (
+                                    <div className="mt-0.5 flex items-center gap-2 min-w-0">
+                                        {heroBooking ? (
                                             <>
-                                                <div className="font-bold text-gray-900 dark:text-gray-100 truncate text-sm">
-                                                    {nextBooking.tool_name}
-                                                </div>
-                                                <div className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-                                                    {nextBooking.date} · {nextBooking.time?.slice(0, 5)}
-                                                </div>
-                                                {nextBooking.status === 'pending_approval' && (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full mt-1.5 border border-amber-300 dark:border-amber-700">
+                                                <span className="font-semibold text-sm text-[var(--c3-ink)] truncate max-w-[210px]">
+                                                    {heroBooking.tool_name}
+                                                </span>
+                                                <span className="text-xs font-mono text-[var(--c3-secondary)] whitespace-nowrap">
+                                                    {heroBooking.date} · {heroBooking.time?.slice(0, 5)}
+                                                </span>
+                                                {activeBooking ? (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] border border-[var(--c3-teal-border)] whitespace-nowrap">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
+                                                        In Progress
+                                                    </span>
+                                                ) : heroBooking.status === 'pending_approval' ? (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">
                                                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                                        Pending Confirmation
+                                                        Pending Approval
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-sky-950/60 dark:text-sky-300 whitespace-nowrap">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                                        Confirmed
                                                     </span>
                                                 )}
                                             </>
                                         ) : (
-                                            <div className="text-xs text-gray-500 dark:text-gray-400 italic">No upcoming reservations</div>
+                                            <span className="text-xs text-[var(--c3-muted)] italic">No upcoming reservations</span>
                                         )}
                                     </div>
                                 </div>
 
-                                {/* Active Hours This Week */}
-                                <div className="card p-4 flex flex-col justify-between border-l-4 border-l-indigo-600">
-                                    <div className="flex justify-between items-start">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">This Week's Bookings</span>
-                                        <Icon className="fas fa-business-time text-indigo-600 dark:text-indigo-400 text-sm" />
-                                    </div>
-                                    <div className="mt-2">
-                                        <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                            {thisWeekUserHours.toFixed(1)} <span className="text-xs font-normal text-gray-500">hours</span>
-                                        </div>
-                                        <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                                            {myBookings.filter(b => !isBookingPast(b)).length} upcoming session(s)
-                                        </div>
+                                {/* Segment 2: This Week */}
+                                <div className="px-5 shrink-0">
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">This Week</div>
+                                    <div className="mt-0.5 flex items-baseline gap-1.5 text-xs text-[var(--c3-secondary)]">
+                                        <strong className="text-sm font-semibold text-[var(--c3-ink)] font-mono">{thisWeekUserHours.toFixed(1)} hrs</strong>
+                                        <span>· {upcomingBookings.length} upcoming</span>
                                     </div>
                                 </div>
 
-                                {/* Lab Status & Actions */}
-                                <div className="card p-4 flex flex-col justify-between border-l-4 border-l-amber-500">
-                                    <div className="flex justify-between items-start">
-                                        <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                                            {totalPendingActions > 0 ? 'Pending Actions' : 'Lab Availability'}
+                                {/* Segment 3: Lab Status */}
+                                <div className="pl-5 shrink-0">
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">Lab Status</div>
+                                    <div className="mt-0.5 flex items-center gap-2 text-xs">
+                                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                            {operationalToolsCount}/{tools.length} Operational
                                         </span>
-                                        <Icon className={`fas ${totalPendingActions > 0 ? 'fa-bell text-amber-500 animate-bounce' : 'fa-check-circle text-green-500'} text-sm`} />
-                                    </div>
-                                    <div className="mt-2">
-                                        {totalPendingActions > 0 ? (
-                                            <>
-                                                <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
-                                                    {totalPendingActions}
-                                                </div>
-                                                <div className="text-[11px] text-gray-600 dark:text-gray-300">
-                                                    Item(s) awaiting confirmation
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                                    {tools.filter(t => t.status === 'up').length} <span className="text-xs font-normal text-gray-500">/ {tools.length}</span>
-                                                </div>
-                                                <div className="text-[11px] text-green-600 dark:text-green-400 font-medium">
-                                                    Instruments operational
-                                                </div>
-                                            </>
+                                        {totalPendingActions > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleNavigation(profile?.access_level === 'admin' ? 'all_bookings' : 'tools')}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hover:opacity-90 cursor-pointer"
+                                            >
+                                                {totalPendingActions} Pending
+                                            </button>
                                         )}
                                     </div>
-                                </div>
-
-                                {/* Quick Reserve Button Card */}
-                                <div className="card p-4 flex flex-col justify-between bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-md">
-                                    <div>
-                                        <div className="text-xs font-bold uppercase tracking-wider text-blue-100">Reserve Instrument</div>
-                                        <div className="text-xs text-blue-100 mt-1">Book equipment in the cleanroom and analytical lab.</div>
-                                    </div>
-                                    <button
-                                        onClick={() => handleNavigation('tools')}
-                                        className="mt-3 w-full bg-white text-blue-700 hover:bg-blue-50 font-bold py-2 px-3 rounded-lg text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                                    >
-                                        <Icon className="fas fa-plus text-xs" />
-                                        <span>Browse & Book</span>
-                                    </button>
                                 </div>
                             </div>
 
-                            {/* Main Desktop Grid: 8 Cols Calendar + 4 Cols Side Panel */}
-                            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                                {/* Center Column: My Bookings Calendar (8 cols on desktop) */}
-                                <div className="xl:col-span-8 flex flex-col space-y-4">
-                                    <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-xs border dark:border-gray-700">
-                                        <div>
-                                            <h3 className="font-bold text-base text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                                                <Icon className="fas fa-calendar-alt text-blue-600 dark:text-blue-400" />
-                                                <span>Weekly Reservation Calendar</span>
-                                            </h3>
-                                            <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-0.5">
-                                                <span>Timezone: <strong>{LAB_TIMEZONE}</strong></span>
-                                                {lastUpdated && <span>· Updated {lastUpdated.toLocaleTimeString()}</span>}
-                                            </div>
+                            <div className="flex items-center gap-2.5 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={handleOpenCalendarModal}
+                                    className="btn btn-sm bg-[var(--c3-surface)] border border-[var(--c3-button-border)] text-[var(--c3-ink)] hover:bg-[var(--c3-teal-tint)] flex items-center gap-1.5 text-xs cursor-pointer"
+                                    title="Subscribe to calendar feed (ICS)"
+                                >
+                                    <Icon className="fas fa-calendar-plus text-[var(--c3-teal)]" />
+                                    <span>Sync Calendar (ICS)</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleNavigation('tools')}
+                                    className="btn btn-primary btn-sm flex items-center gap-1.5 text-xs cursor-pointer"
+                                >
+                                    <Icon className="fas fa-plus text-xs" />
+                                    <span>Browse & Book</span>
+                                </button>
+                            </div>
+                        </section>
+
+                        {/* Mobile Compact Summary & CTA Card */}
+                        <section aria-label="Mobile summary" className="lg:hidden card p-3 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--c3-secondary)] overflow-x-auto whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1.5 min-w-0">
+                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeBooking ? 'bg-teal-500 animate-pulse' : 'bg-emerald-500'}`}></span>
+                                    <span className="truncate max-w-[140px]">
+                                        {heroBooking ? (
+                                            <><strong className="text-[var(--c3-ink)]">{heroBooking.tool_name}</strong> · {heroBooking.time?.slice(0, 5)}</>
+                                        ) : 'No upcoming'}
+                                    </span>
+                                </span>
+                                <span className="pl-2 border-l border-[var(--c3-divider)] font-mono shrink-0">
+                                    <strong className="text-[var(--c3-ink)]">{thisWeekUserHours.toFixed(1)}h</strong> week
+                                </span>
+                                <span className="pl-2 border-l border-[var(--c3-divider)] shrink-0 inline-flex items-center gap-1.5">
+                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">{operationalToolsCount}/{tools.length} Up</span>
+                                    {totalPendingActions > 0 && (
+                                        <span className="font-semibold text-amber-700 dark:text-amber-400">· {totalPendingActions} Pending</span>
+                                    )}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => handleNavigation('tools')}
+                                className="btn btn-primary w-full flex items-center justify-center gap-1.5 text-sm cursor-pointer"
+                            >
+                                <Icon className="fas fa-plus text-xs" />
+                                <span>Browse & Book</span>
+                            </button>
+                        </section>
+
+                        {/* Main Workspace: Wide Weekly Calendar + Right Docked Inspector */}
+                        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-5 items-start">
+                            {/* Left Column: Weekly Reservation Calendar */}
+                            <div className="min-w-0">
+                                <UserBookingsCalendar
+                                    bookings={myBookings}
+                                    allBookings={allCalendarBookings}
+                                    onUpdate={handleUpdateBooking}
+                                    currentWeekStart={currentWeekStart}
+                                    onWeekChange={setCurrentWeekStart}
+                                    onBookingClick={handleBookingClick}
+                                    onCancel={initiateCancel}
+                                    onFinishEarly={initiateFinishEarly}
+                                    lastUpdated={lastUpdated}
+                                    onOpenCalendarSync={handleOpenCalendarModal}
+                                />
+                            </div>
+
+                            {/* Right Docked Inspector Panel */}
+                            <div className="flex flex-col gap-4 min-w-0">
+                                {/* Quick Book · Recent Tools */}
+                                <section className="card p-4">
+                                    <div className="flex items-center justify-between gap-2 mb-3">
+                                        <h3 className="font-bold text-sm text-[var(--c3-ink)] flex items-center gap-1.5">
+                                            <Icon className="fas fa-bolt text-amber-500 text-xs" />
+                                            <span>Quick Book · Recent Tools</span>
+                                        </h3>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleNavigation('tools')}
+                                            className="text-xs font-semibold text-[var(--c3-teal)] hover:underline cursor-pointer"
+                                        >
+                                            Catalog
+                                        </button>
+                                    </div>
+                                    {recentTools.length > 0 ? (
+                                        <div className="space-y-2">
+                                            {recentTools.map(tool => {
+                                                const isDown = tool.status !== 'up';
+                                                const isInUse = !isDown && inUseToolIds.has(String(tool.id));
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        key={tool.id}
+                                                        onClick={() => setSelectedTool(tool)}
+                                                        className="w-full bg-[var(--c3-surface-muted)]/60 hover:bg-[var(--c3-teal-tint)] p-2.5 rounded-lg border border-[var(--c3-border)] hover:border-[var(--c3-teal-border)] transition cursor-pointer flex items-center justify-between gap-2.5 group text-left"
+                                                    >
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="font-semibold text-xs text-[var(--c3-ink)] group-hover:text-[var(--c3-teal)] transition-colors truncate">
+                                                                {tool.name}
+                                                            </div>
+                                                            <div className="text-[11px] text-[var(--c3-muted)] truncate">
+                                                                {tool.category}{tool.location ? ` · ${tool.location}` : ''}
+                                                            </div>
+                                                        </div>
+                                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${
+                                                            isDown
+                                                                ? 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+                                                                : isInUse
+                                                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                                                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                                        }`}>
+                                                            <span className={`w-1.5 h-1.5 rounded-full ${isDown ? 'bg-red-500' : isInUse ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
+                                                            {isDown ? 'Maintenance' : isInUse ? 'In Use' : 'Available'}
+                                                        </span>
+                                                        <span className="h-7 w-7 shrink-0 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] rounded-full flex items-center justify-center text-[var(--c3-teal)] group-hover:bg-[var(--c3-teal)] group-hover:text-white group-hover:border-[var(--c3-teal)] transition-colors">
+                                                            <Icon className="fas fa-plus text-xs" />
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                onClick={handleOpenCalendarModal}
-                                                className="btn btn-secondary btn-sm flex items-center gap-1.5 text-xs"
-                                                title="Subscribe to calendar feed (ICS)"
-                                            >
-                                                <Icon className="fas fa-calendar-plus text-blue-600 dark:text-blue-400" />
-                                                <span>Sync External Calendar</span>
+                                    ) : (
+                                        <div className="text-[var(--c3-muted)] py-4 text-xs text-center">
+                                            No recent equipment reservations.<br />
+                                            <button type="button" onClick={() => handleNavigation('tools')} className="text-[var(--c3-teal)] underline font-semibold mt-1 cursor-pointer">
+                                                Browse full equipment catalog
                                             </button>
                                         </div>
-                                    </div>
-                                    <UserBookingsCalendar
-                                        bookings={myBookings}
-                                        allBookings={allCalendarBookings}
-                                        onUpdate={handleUpdateBooking}
-                                        currentWeekStart={currentWeekStart}
-                                        onWeekChange={setCurrentWeekStart}
-                                        onBookingClick={handleBookingClick}
-                                    />
-                                </div>
+                                    )}
+                                </section>
 
-                                {/* Right Side Panel: Quick Book, Upcoming & Past Bookings (4 cols on desktop) */}
-                                <div className="xl:col-span-4 flex flex-col space-y-6">
-                                    {/* Quick Book */}
-                                    <div className="flex flex-col">
-                                        <div className="flex justify-between items-center mb-3">
-                                            <h3 className="font-bold text-sm text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                                                <Icon className="fas fa-bolt text-amber-500" />
-                                                <span>Quick Book (Recent Tools)</span>
-                                            </h3>
-                                        </div>
-                                        <div className="card p-0">
-                                            <div className="xl:overflow-y-auto p-3 custom-scroll xl:max-h-[300px]">
-                                                {recentTools.length > 0 ? (
-                                                    <div className="grid grid-cols-1 gap-2.5">
-                                                        {recentTools.map(tool => (
-                                                            <button
-                                                                type="button"
-                                                                key={tool.id}
-                                                                className="bg-gray-50 dark:bg-gray-900/60 p-3 rounded-lg border dark:border-gray-700 hover:shadow-xs hover:border-blue-300 dark:hover:border-blue-600 transition cursor-pointer flex justify-between items-center group text-left"
-                                                                onClick={() => setSelectedTool(tool)}
-                                                            >
-                                                                <div className="min-w-0 pr-2">
-                                                                    <div className="font-bold text-xs text-gray-800 dark:text-gray-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
-                                                                        {tool.name}
-                                                                    </div>
-                                                                    <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate">{tool.category}</div>
-                                                                </div>
-                                                                <div className="h-7 w-7 shrink-0 bg-white dark:bg-gray-800 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:bg-blue-600 group-hover:text-white transition-colors shadow-xs">
-                                                                    <Icon className="fas fa-plus text-xs" />
-                                                                </div>
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                ) : (
-                                                    <div className="text-gray-500 dark:text-gray-400 py-4 text-xs text-center">
-                                                        No recent equipment reservations.<br />
-                                                        <button onClick={() => handleNavigation('tools')} className="text-blue-600 dark:text-blue-400 underline font-semibold mt-1">Browse full equipment catalog</button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
+                                {/* Unified Tabbed Reservations Inspector: Upcoming (N) | Past */}
+                                <section className="card p-0 flex flex-col overflow-hidden">
+                                    <div role="tablist" aria-label="Reservations" className="grid grid-cols-2 border-b border-[var(--c3-border)] px-3 pt-1">
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={reservationsTab === 'upcoming'}
+                                            onClick={() => setReservationsTab('upcoming')}
+                                            className={`py-2.5 text-xs font-semibold transition-colors cursor-pointer ${reservationsTab === 'upcoming' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
+                                        >
+                                            Upcoming ({upcomingBookings.length})
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={reservationsTab === 'past'}
+                                            onClick={() => setReservationsTab('past')}
+                                            className={`py-2.5 text-xs font-semibold transition-colors cursor-pointer ${reservationsTab === 'past' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
+                                        >
+                                            Past ({pastBookings.length})
+                                        </button>
                                     </div>
-
-                                    {/* Upcoming Bookings */}
-                                    <div className="flex flex-col">
-                                        <div className="flex justify-between items-center mb-3">
-                                            <h3 className="font-bold text-sm text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                                                <Icon className="fas fa-calendar-check text-green-600 dark:text-green-400" />
-                                                <span>Upcoming Bookings</span>
-                                            </h3>
-                                        </div>
-                                        <div className="card p-0 xl:max-h-[350px] flex flex-col">
-                                            <div className="xl:overflow-y-auto p-3 custom-scroll">
+                                    <div className="p-3 xl:max-h-[420px] xl:overflow-y-auto custom-scroll">
+                                        {reservationsTab === 'upcoming' ? (
+                                            <BookingList
+                                                bookings={upcomingBookings}
+                                                allBookings={allCalendarBookings}
+                                                onCancel={initiateCancel}
+                                                onUpdate={handleUpdateBooking}
+                                                onEdit={handleBookingClick}
+                                                onFinishEarly={initiateFinishEarly}
+                                            />
+                                        ) : (
+                                            <>
                                                 <BookingList
-                                                    bookings={myBookings.filter(b => !isBookingPast(b))}
-                                                    allBookings={allCalendarBookings}
-                                                    onCancel={initiateCancel}
-                                                    onUpdate={handleUpdateBooking}
-                                                    onEdit={handleBookingClick}
-                                                    onFinishEarly={initiateFinishEarly}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Past Bookings */}
-                                    <div className="flex flex-col">
-                                        <div className="flex justify-between items-center mb-2">
-                                            <h3 className="font-bold text-sm text-gray-600 dark:text-gray-400 flex items-center gap-1.5">
-                                                <Icon className="fas fa-history text-gray-400" />
-                                                <span>Past Reservations</span>
-                                            </h3>
-                                        </div>
-                                        <div className="card p-0 bg-gray-50/70 dark:bg-gray-900/40 xl:max-h-[320px] flex flex-col">
-                                            <div className="xl:overflow-y-auto p-3 custom-scroll">
-                                                <BookingList
-                                                    bookings={myBookings.filter(b => isBookingPast(b))}
+                                                    bookings={pastBookings}
                                                     allBookings={allCalendarBookings}
                                                     onCancel={initiateCancel}
                                                     onUpdate={handleUpdateBooking}
@@ -1252,18 +1549,42 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                     readOnly={true}
                                                     showSort={true}
                                                 />
-                                                <div className="text-center pt-2">
-                                                    <button onClick={() => {setHistoryStart(formatLocalDate(addDays(historyStart,-90)));setHistoryLimit(n=>n+200);}} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+                                                <div className="text-center pt-3">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setHistoryStart(formatLocalDate(addDays(historyStart, -90))); setHistoryLimit(n => n + 200); }}
+                                                        className="text-xs font-medium text-[var(--c3-teal)] hover:underline cursor-pointer"
+                                                    >
                                                         Load older history
                                                     </button>
                                                 </div>
-                                            </div>
-                                        </div>
+                                            </>
+                                        )}
                                     </div>
-                                </div>
+                                </section>
+
+                                {/* Compact Lab Maintenance Notice */}
+                                {downTools.length > 0 && (
+                                    <div className="card px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                                            <span className="text-[var(--c3-secondary)] truncate">
+                                                <strong className="text-[var(--c3-ink)]">{downTools.length} in maintenance</strong> · {downTools.map(t => t.name).join(', ')}
+                                            </span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleNavigation('tools')}
+                                            className="text-[11px] font-semibold text-[var(--c3-teal)] hover:underline shrink-0 cursor-pointer"
+                                        >
+                                            Details
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
-                    )}
+                    </div>
+                )}
 
                     {/* TAB: TOOLS */}
                     {activeTab === 'tools' && (
@@ -1354,7 +1675,6 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                         </Suspense>
                     )}
                 </main>
-            </div>
 
             {infraModalOpen && profile?.access_level === 'admin' && (
                 <Suspense fallback={null}>
@@ -1453,25 +1773,25 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
             {/* Calendar Subscription Feed Modal (Fixes R12) */}
             {calendarModalOpen && (
                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 modal-backdrop">
-                    <div ref={calendarDialogRef} role="dialog" aria-modal="true" aria-labelledby="calendar-dialog-title" tabIndex={-1} className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-4">
+                    <div ref={calendarDialogRef} role="dialog" aria-modal="true" aria-labelledby="calendar-dialog-title" tabIndex={-1} className="bg-[var(--c3-surface)] border border-[var(--c3-border)] rounded-2xl shadow-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-4">
                         <div className="flex justify-between items-center">
-                            <h3 id="calendar-dialog-title" className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                                <Icon className="fas fa-calendar-alt text-blue-600 dark:text-blue-400" />
+                            <h3 id="calendar-dialog-title" className="text-lg font-bold text-[var(--c3-ink)] flex items-center gap-2">
+                                <Icon className="fas fa-calendar-alt text-[var(--c3-teal)]" />
                                 Calendar Subscription (ICS Feed)
                             </h3>
                             <button
                                 onClick={() => setCalendarModalOpen(false)}
                                 aria-label="Close calendar subscription dialog"
-                                className="btn-icon shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                                className="btn-icon shrink-0"
                             >
                                 <Icon className="fas fa-times text-lg" />
                             </button>
                         </div>
 
-                        <p className="text-sm text-gray-600 dark:text-gray-300">
+                        <p className="text-sm text-[var(--c3-secondary)]">
                             Subscribe to your personal reservations in Google Calendar, Apple Calendar, or Outlook.
                         </p>
-                        <div className="text-xs text-gray-600 dark:text-gray-300 space-y-1">
+                        <div className="text-xs text-[var(--c3-secondary)] space-y-1">
                             <p><strong>Google Calendar:</strong> Other calendars → From URL.</p>
                             <p><strong>Apple Calendar:</strong> File → New Calendar Subscription.</p>
                             <p><strong>Outlook:</strong> Add calendar → Subscribe from web.</p>
@@ -1531,9 +1851,9 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                             </div>
                         ) : hasCalendarToken ? (
                             <div className="space-y-4">
-                                <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg text-xs text-blue-800 dark:text-blue-300 space-y-1">
+                                <div className="p-3 bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] rounded-xl text-xs text-[#0F514B] dark:text-teal-200 space-y-1">
                                     <div className="font-semibold flex items-center gap-1">
-                                        <Icon className="fas fa-check-circle" /> Calendar sync is active
+                                        <Icon className="fas fa-check-circle text-[var(--c3-teal)]" /> Calendar sync is active
                                     </div>
                                     <p>
                                         For security, secret tokens are only revealed upon generation and are not stored in plaintext. If you need a new link or need to reconnect a calendar app, you can generate a new link below.
@@ -1582,28 +1902,31 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
             )}
 
             {/* Fixed Mobile Bottom Navigation Bar */}
-            <nav aria-label="Mobile Navigation" className="lg:hidden fixed bottom-0 left-0 right-0 min-h-16 pb-[env(safe-area-inset-bottom)] bg-white dark:bg-gray-800 border-t dark:border-gray-700 flex items-stretch justify-around px-1 z-40 shadow-lg">
+            <nav aria-label="Mobile Navigation" className="lg:hidden fixed bottom-0 left-0 right-0 min-h-16 pb-[env(safe-area-inset-bottom)] bg-[var(--c3-surface)] border-t border-[var(--c3-border)] flex items-stretch justify-around px-1 z-40 shadow-lg transition-colors">
                 <button
+                    type="button"
                     onClick={() => handleNavigation('dashboard')}
                     aria-current={activeTab === 'dashboard' ? 'page' : undefined}
-                    className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 ${activeTab === 'dashboard' ? 'border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 font-bold' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+                    className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 cursor-pointer ${activeTab === 'dashboard' ? 'border-[var(--c3-teal)] text-[var(--c3-teal)] font-bold' : 'border-transparent text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
                 >
                     <Icon className="fas fa-calendar-alt text-lg mb-0.5" />
                     <span className="truncate max-w-full">Dashboard</span>
                 </button>
                 <button
+                    type="button"
                     onClick={() => handleNavigation('tools')}
                     aria-current={activeTab === 'tools' ? 'page' : undefined}
-                    className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 ${activeTab === 'tools' ? 'border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 font-bold' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+                    className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 cursor-pointer ${activeTab === 'tools' ? 'border-[var(--c3-teal)] text-[var(--c3-teal)] font-bold' : 'border-transparent text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
                 >
                     <Icon className="fas fa-microscope text-lg mb-0.5" />
                     <span className="truncate max-w-full">Equipment</span>
                 </button>
                 {profile?.access_level !== 'admin' ? (
                     <button
+                        type="button"
                         onClick={() => handleNavigation('inventory')}
                         aria-current={activeTab === 'inventory' ? 'page' : undefined}
-                        className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 ${activeTab === 'inventory' ? 'border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 font-bold' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+                        className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 cursor-pointer ${activeTab === 'inventory' ? 'border-[var(--c3-teal)] text-[var(--c3-teal)] font-bold' : 'border-transparent text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
                     >
                         <Icon className="fas fa-flask text-lg mb-0.5" />
                         <span className="truncate max-w-full">Inventory</span>
@@ -1611,9 +1934,10 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 ) : null}
                 {profile?.access_level === 'admin' ? (
                     <button
+                        type="button"
                         onClick={() => handleNavigation('all_bookings')}
                         aria-current={activeTab === 'all_bookings' ? 'page' : undefined}
-                        className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 ${activeTab === 'all_bookings' ? 'border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 font-bold' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+                        className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 cursor-pointer ${activeTab === 'all_bookings' ? 'border-[var(--c3-teal)] text-[var(--c3-teal)] font-bold' : 'border-transparent text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
                     >
                         <Icon className="fas fa-list-alt text-lg mb-0.5" />
                         <span className="truncate max-w-full">Bookings</span>
@@ -1621,17 +1945,19 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 ) : null}
                 {profile?.access_level === 'admin' ? (
                     <button
+                        type="button"
                         onClick={() => handleNavigation('users')}
                         aria-current={activeTab === 'users' ? 'page' : undefined}
-                        className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 ${activeTab === 'users' ? 'border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 font-bold' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+                        className={`flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium transition-colors border-t-2 cursor-pointer ${activeTab === 'users' ? 'border-[var(--c3-teal)] text-[var(--c3-teal)] font-bold' : 'border-transparent text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
                     >
                         <Icon className="fas fa-users-cog text-lg mb-0.5" />
                         <span className="truncate max-w-full">Users</span>
                     </button>
                 ) : null}
                 <button
+                    type="button"
                     onClick={() => setIsSidebarOpen(true)}
-                    className="flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium border-t-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                    className="flex flex-col items-center justify-center flex-1 min-h-[56px] min-w-0 px-1 py-1 text-xs font-medium border-t-2 border-transparent text-[var(--c3-muted)] hover:text-[var(--c3-ink)] cursor-pointer"
                 >
                     <Icon className="fas fa-bars text-lg mb-0.5" />
                     <span className="truncate max-w-full">Menu</span>

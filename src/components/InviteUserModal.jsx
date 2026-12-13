@@ -106,14 +106,14 @@ const InviteUserModal = ({ isOpen, onClose, onInvited }) => {
                 aria-modal="true"
                 aria-labelledby="invite-user-modal-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-gray-700 max-h-[92dvh] flex flex-col overflow-hidden animate-fade-in"
+                className="bg-[var(--c3-surface)] rounded-2xl shadow-2xl w-full max-w-lg border border-[var(--c3-border)] max-h-[92dvh] flex flex-col overflow-hidden animate-fade-in"
             >
-                <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 gap-2 border-b dark:border-gray-700">
+                <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 gap-2 border-b border-[var(--c3-border)]">
                     <div>
-                        <h4 id="invite-user-modal-title" className="text-lg font-bold text-gray-800 dark:text-gray-100">
+                        <h4 id="invite-user-modal-title" className="text-lg font-bold text-[var(--c3-ink)]">
                             Invite New User
                         </h4>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        <p className="text-xs text-[var(--c3-muted)] mt-0.5">
                             Invited users are automatically approved upon accepting their email invitation.
                         </p>
                     </div>
@@ -215,7 +215,7 @@ const InviteUserModal = ({ isOpen, onClose, onInvited }) => {
                                 {projects.map(proj => (
                                     <span
                                         key={proj}
-                                        className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 px-2 py-1 rounded text-xs flex items-center gap-1"
+                                        className="bg-[var(--c3-surface-muted)] border border-[var(--c3-border)] text-[var(--c3-ink)] px-2.5 py-1 rounded-md text-xs flex items-center gap-1"
                                     >
                                         {proj}
                                         <button
@@ -232,7 +232,7 @@ const InviteUserModal = ({ isOpen, onClose, onInvited }) => {
                         )}
                     </div>
 
-                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-gray-700">
+                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t border-[var(--c3-border)]">
                         <button
                             type="button"
                             onClick={handleClose}

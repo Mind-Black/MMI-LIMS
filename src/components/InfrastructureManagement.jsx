@@ -153,14 +153,14 @@ const ToolThumbnail = ({ tool, sizeClass = 'w-11 h-11' }) => {
     const staticImg = getToolImage(tool.id);
     if (tool.image_url) {
         return (
-            <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden`}>
+            <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-[#111827] border dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden`}>
                 <img src={tool.image_url} alt={tool.name} className="w-full h-full object-cover" loading="lazy" decoding="async" />
             </div>
         );
     }
     if (staticImg) {
         return (
-            <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0 overflow-hidden`}>
+            <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-[#111827] border dark:border-white/10 flex items-center justify-center shrink-0 overflow-hidden`}>
                 <picture className="w-full h-full">
                     <source type="image/avif" srcSet={`${getToolImage(tool.id, 256, 'avif')} 1x, ${getToolImage(tool.id, 512, 'avif')} 2x`} />
                     <source type="image/webp" srcSet={`${getToolImage(tool.id, 256, 'webp')} 1x, ${getToolImage(tool.id, 512, 'webp')} 2x`} />
@@ -170,7 +170,7 @@ const ToolThumbnail = ({ tool, sizeClass = 'w-11 h-11' }) => {
         );
     }
     return (
-        <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-gray-800 border dark:border-gray-700 flex items-center justify-center shrink-0`}>
+        <div className={`${sizeClass} rounded-lg bg-gray-100 dark:bg-[#111827] border dark:border-white/10 flex items-center justify-center shrink-0`}>
             <Icon className="fas fa-camera text-gray-400 text-sm" />
         </div>
     );
@@ -182,7 +182,7 @@ const SortIcon = ({ active, direction }) => {
     }
     return (
         <Icon
-            className={`fas ${direction === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} text-[11px] text-blue-600 dark:text-blue-400 shrink-0`}
+            className={`fas ${direction === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} text-[11px] text-teal-700 dark:text-teal-400 shrink-0`}
         />
     );
 };
@@ -484,7 +484,7 @@ const InfrastructureManagement = ({
             {/* Page Header */}
             <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                 <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-800/60">
+                    <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0 border border-teal-100 dark:border-teal-800/60">
                         <Icon className="fas fa-server text-lg" />
                     </div>
                     <div className="min-w-0">
@@ -550,7 +550,7 @@ const InfrastructureManagement = ({
                     aria-pressed={filterStatus === 'All' && filterLicense === 'All'}
                     onClick={() => { setFilterStatus('All'); setFilterLicense('All'); }}
                     className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-slate-400 ${
-                        filterStatus === 'All' && filterLicense === 'All' ? 'ring-2 ring-blue-500/25' : 'hover:shadow-md'
+                        filterStatus === 'All' && filterLicense === 'All' ? 'ring-2 ring-teal-500/25' : 'hover:shadow-md'
                     }`}
                 >
                     <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">Total Equipment</span>
@@ -593,12 +593,12 @@ const InfrastructureManagement = ({
                     type="button"
                     aria-pressed={filterLicense === 'required'}
                     onClick={() => setFilterLicense(prev => prev === 'required' ? 'All' : 'required')}
-                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-blue-500 ${
-                        filterLicense === 'required' ? 'ring-2 ring-blue-500/40 bg-blue-50/40 dark:bg-blue-900/10' : 'hover:shadow-md'
+                    className={`card p-3 text-left transition-all cursor-pointer border-l-4 border-l-teal-600 ${
+                        filterLicense === 'required' ? 'ring-2 ring-teal-500/40 bg-teal-50/40 dark:bg-teal-900/10' : 'hover:shadow-md'
                     }`}
                 >
                     <span className="text-xs text-gray-500 dark:text-gray-400 font-medium block">License Required</span>
-                    <span className="text-xl font-bold text-blue-600 dark:text-blue-400 block mt-1 tabular-nums">{stats.licenseReq}</span>
+                    <span className="text-xl font-bold text-teal-700 dark:text-teal-400 block mt-1 tabular-nums">{stats.licenseReq}</span>
                 </button>
                 <button
                     type="button"
@@ -652,7 +652,7 @@ const InfrastructureManagement = ({
                             <Icon className="fas fa-sliders-h text-xs" />
                             <span>Filters</span>
                             {secondaryFilterCount > 0 && (
-                                <span className="bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                <span className="bg-[#0F766E] dark:bg-teal-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
                                     {secondaryFilterCount}
                                 </span>
                             )}
@@ -757,7 +757,7 @@ const InfrastructureManagement = ({
                             <button
                                 type="button"
                                 onClick={clearAllFilters}
-                                className="text-blue-600 dark:text-blue-400 hover:underline font-semibold ml-1 cursor-pointer"
+                                className="text-teal-700 dark:text-teal-400 hover:underline font-semibold ml-1 cursor-pointer"
                             >
                                 Clear filters
                             </button>
@@ -771,7 +771,7 @@ const InfrastructureManagement = ({
                 <span role="status" className="sr-only">{sortAnnouncement}</span>
 
                 {/* Mobile Equipment Cards (< lg) */}
-                <div className="lg:hidden divide-y dark:divide-gray-700">
+                <div className="lg:hidden divide-y dark:divide-white/10">
                     {sortedTools.map(tool => {
                         const resp = tool.primary_responsible;
                         const secResp = tool.secondary_responsible;
@@ -798,7 +798,7 @@ const InfrastructureManagement = ({
                                             </p>
                                         )}
                                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                            <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-semibold">
+                                            <span className="bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded text-xs font-semibold">
                                                 {tool.category}
                                             </span>
                                             <RateCategoryBadge rate={tool.rate_category} />
@@ -826,11 +826,11 @@ const InfrastructureManagement = ({
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50/80 dark:bg-gray-900/40 p-3 rounded-lg border dark:border-gray-700/70">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50/80 dark:bg-[#0B1120]/40 p-3 rounded-lg border dark:border-white/10/70">
                                     <div className="min-w-0">
                                         <span className="text-gray-500 dark:text-gray-400 block">Tool Responsible</span>
                                         <div className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1 mt-0.5">
-                                            <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[11px] shrink-0" />
+                                            <Icon className="fas fa-user-shield text-teal-700 dark:text-teal-400 text-[11px] shrink-0" />
                                             <span className="break-words">{respName}</span>
                                         </div>
                                         {resp?.email && (
@@ -854,7 +854,7 @@ const InfrastructureManagement = ({
                                         <div>
                                             <span className="text-gray-500 dark:text-gray-400">License: </span>
                                             {tool.license_req ? (
-                                                <span className="text-blue-700 dark:text-blue-400 font-medium inline-flex items-center gap-1">
+                                                <span className="text-teal-700 dark:text-teal-400 font-medium inline-flex items-center gap-1">
                                                     <Icon className="fas fa-check-circle" /> Required
                                                 </span>
                                             ) : (
@@ -924,17 +924,17 @@ const InfrastructureManagement = ({
                 <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label="Laboratory infrastructure table">
                     <table className="w-full text-left border-separate border-spacing-0 text-sm">
                         <caption className="sr-only">Laboratory infrastructure inventory</caption>
-                        <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 z-10">
+                        <thead className="bg-gray-50 dark:bg-[#0B1120] sticky top-0 z-10">
                             <tr>
                                 <th
                                     scope="col"
                                     aria-sort={sortKey === 'id' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                    className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                 >
                                     <button
                                         type="button"
                                         onClick={() => handleSortColumn('id', 'ID')}
-                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                     >
                                         <span>ID</span>
                                         <SortIcon active={sortKey === 'id'} direction={sortDir} />
@@ -943,12 +943,12 @@ const InfrastructureManagement = ({
                                 <th
                                     scope="col"
                                     aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                    className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                 >
                                     <button
                                         type="button"
                                         onClick={() => handleSortColumn('name', 'Equipment')}
-                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                     >
                                         <span>Equipment</span>
                                         <SortIcon active={sortKey === 'name'} direction={sortDir} />
@@ -957,29 +957,29 @@ const InfrastructureManagement = ({
                                 <th
                                     scope="col"
                                     aria-sort={sortKey === 'category' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                    className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                 >
                                     <button
                                         type="button"
                                         onClick={() => handleSortColumn('category', 'Category & Rate')}
-                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                     >
                                         <span>Category &amp; Rate</span>
                                         <SortIcon active={sortKey === 'category'} direction={sortDir} />
                                     </button>
                                 </th>
-                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                <th scope="col" className="border-b dark:border-white/10 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                     Tool Responsible
                                 </th>
                                 <th
                                     scope="col"
                                     aria-sort={sortKey === 'location' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                    className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                 >
                                     <button
                                         type="button"
                                         onClick={() => handleSortColumn('location', 'Location')}
-                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                     >
                                         <span>Location</span>
                                         <SortIcon active={sortKey === 'location'} direction={sortDir} />
@@ -988,21 +988,21 @@ const InfrastructureManagement = ({
                                 <th
                                     scope="col"
                                     aria-sort={sortKey === 'status' ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
-                                    className="border-b dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300"
+                                    className="border-b dark:border-white/10 text-xs font-semibold text-gray-600 dark:text-gray-300"
                                 >
                                     <button
                                         type="button"
                                         onClick={() => handleSortColumn('status', 'Operational Status')}
-                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-gray-800/70 transition-colors cursor-pointer"
+                                        className="group w-full min-h-[40px] px-3 py-2.5 flex items-center gap-1.5 text-left hover:bg-gray-100/80 dark:hover:bg-[#161F33]/70 transition-colors cursor-pointer"
                                     >
                                         <span>Operational Status</span>
                                         <SortIcon active={sortKey === 'status'} direction={sortDir} />
                                     </button>
                                 </th>
-                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                                <th scope="col" className="border-b dark:border-white/10 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
                                     License
                                 </th>
-                                <th scope="col" className="border-b dark:border-gray-700 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
+                                <th scope="col" className="border-b dark:border-white/10 px-3 py-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 text-right">
                                     Actions
                                 </th>
                             </tr>
@@ -1017,11 +1017,11 @@ const InfrastructureManagement = ({
                                 const rulePills = getToolRulePills(tool);
 
                                 return (
-                                    <tr key={tool.id} className="hover:bg-blue-50/25 dark:hover:bg-blue-900/10 transition-colors">
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 font-mono text-gray-500 dark:text-gray-400 text-xs tabular-nums">
+                                    <tr key={tool.id} className="hover:bg-teal-50/25 dark:hover:bg-teal-900/10 transition-colors">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 font-mono text-gray-500 dark:text-gray-400 text-xs tabular-nums">
                                             #{tool.id}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70">
                                             <div className="flex items-center gap-3">
                                                 <ToolThumbnail tool={tool} sizeClass="w-10 h-10" />
                                                 <div className="min-w-0">
@@ -1060,17 +1060,17 @@ const InfrastructureManagement = ({
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70">
                                             <div className="flex items-center gap-1.5 flex-wrap">
-                                                <span className="bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded text-xs font-semibold">
+                                                <span className="bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded text-xs font-semibold">
                                                     {tool.category}
                                                 </span>
                                                 <RateCategoryBadge rate={tool.rate_category} />
                                             </div>
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-xs">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 text-xs">
                                             <div className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1">
-                                                <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400 text-[11px] shrink-0" />
+                                                <Icon className="fas fa-user-shield text-teal-700 dark:text-teal-400 text-[11px] shrink-0" />
                                                 <span>{respName}</span>
                                             </div>
                                             {resp?.email && (
@@ -1084,7 +1084,7 @@ const InfrastructureManagement = ({
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-gray-700 dark:text-gray-300 text-xs">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 text-gray-700 dark:text-gray-300 text-xs">
                                             {tool.location ? (
                                                 <span className="inline-flex items-center gap-1">
                                                     <Icon className="fas fa-map-marker-alt text-gray-400 text-[10px]" />
@@ -1094,7 +1094,7 @@ const InfrastructureManagement = ({
                                                 <span className="text-gray-400 italic">Unassigned</span>
                                             )}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
                                             <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${theme.pill}`}>
                                                 <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${theme.dot}`} />
                                                 <select
@@ -1109,9 +1109,9 @@ const InfrastructureManagement = ({
                                                 </select>
                                             </div>
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 whitespace-nowrap">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
                                             {tool.license_req ? (
-                                                <span className="text-blue-700 dark:text-blue-300 font-semibold text-xs inline-flex items-center gap-1 bg-blue-50 dark:bg-blue-900/25 px-2 py-0.5 rounded">
+                                                <span className="text-teal-700 dark:text-teal-300 font-semibold text-xs inline-flex items-center gap-1 bg-teal-50 dark:bg-teal-900/25 px-2 py-0.5 rounded">
                                                     <Icon className="fas fa-check-circle text-[11px]" /> Required
                                                 </span>
                                             ) : (
@@ -1120,7 +1120,7 @@ const InfrastructureManagement = ({
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-gray-700/70 text-right whitespace-nowrap">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 text-right whitespace-nowrap">
                                             <div className="inline-flex justify-end gap-1.5">
                                                 <button
                                                     type="button"
@@ -1175,11 +1175,11 @@ const InfrastructureManagement = ({
                         aria-modal="true"
                         aria-labelledby="edit-tool-title"
                         tabIndex={-1}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-xl w-full border dark:border-gray-700 max-h-[90dvh] flex flex-col overflow-hidden"
+                        className="bg-white dark:bg-[#111827] rounded-xl shadow-2xl max-w-xl w-full border dark:border-white/10 max-h-[90dvh] flex flex-col overflow-hidden"
                     >
-                        <div className="px-4 sm:px-6 py-3.5 border-b dark:border-gray-700 flex justify-between items-center gap-2 shrink-0">
+                        <div className="px-4 sm:px-6 py-3.5 border-b dark:border-white/10 flex justify-between items-center gap-2 shrink-0">
                             <h2 id="edit-tool-title" className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 min-w-0">
-                                <Icon className="fas fa-edit text-blue-600 dark:text-blue-400 shrink-0" />
+                                <Icon className="fas fa-edit text-teal-700 dark:text-teal-400 shrink-0" />
                                 <span className="truncate">Edit Equipment (ID {editingTool.id})</span>
                             </h2>
                             <button
@@ -1234,7 +1234,7 @@ const InfrastructureManagement = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => setIsPricingModalOpen(true)}
-                                                        className="inline-flex items-center min-h-[24px] px-1 text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer normal-case"
+                                                        className="inline-flex items-center min-h-[24px] px-1 text-xs text-teal-700 dark:text-teal-400 hover:underline cursor-pointer normal-case"
                                                     >
                                                         (guide)
                                                     </button>
@@ -1269,14 +1269,14 @@ const InfrastructureManagement = ({
                                 </div>
 
                                 {/* Tool Responsibles */}
-                                <div className="space-y-2.5 p-3.5 bg-blue-50/50 dark:bg-blue-900/10 rounded-lg border border-blue-100 dark:border-blue-900/30">
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300">
+                                <div className="space-y-2.5 p-3.5 bg-teal-50/50 dark:bg-teal-900/10 rounded-lg border border-teal-100 dark:border-teal-900/30">
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
                                         Tool Responsibles
                                     </h3>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
                                             <label htmlFor="edit-primary-resp" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1 flex items-center gap-1">
-                                                <Icon className="fas fa-user-shield text-blue-600 text-xs" />
+                                                <Icon className="fas fa-user-shield text-teal-700 text-xs" />
                                                 Primary Responsible
                                             </label>
                                             <select
@@ -1295,7 +1295,7 @@ const InfrastructureManagement = ({
                                         </div>
                                         <div>
                                             <label htmlFor="edit-secondary-resp" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1 flex items-center gap-1">
-                                                <Icon className="fas fa-user-plus text-blue-600 text-xs" />
+                                                <Icon className="fas fa-user-plus text-teal-700 text-xs" />
                                                 Secondary Responsible
                                             </label>
                                             <select
@@ -1323,7 +1323,7 @@ const InfrastructureManagement = ({
                                             type="checkbox"
                                             checked={Boolean(editingTool.license_req)}
                                             onChange={(e) => setEditingTool({ ...editingTool, license_req: e.target.checked })}
-                                            className="w-5 h-5 sm:w-4 sm:h-4 rounded text-blue-600"
+                                            className="w-5 h-5 sm:w-4 sm:h-4 rounded text-teal-700"
                                         />
                                         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                             Require Operator License
@@ -1379,10 +1379,10 @@ const InfrastructureManagement = ({
                                 </div>
 
                                 {/* Booking Rules & Quotas (Optional) */}
-                                <div className="space-y-3 p-3.5 bg-slate-50/80 dark:bg-gray-900/40 rounded-lg border border-gray-200 dark:border-gray-700">
+                                <div className="space-y-3 p-3.5 bg-slate-50/80 dark:bg-[#0B1120]/40 rounded-lg border border-gray-200 dark:border-white/10">
                                     <div>
                                         <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                                            <Icon className="fas fa-sliders-h text-blue-600 dark:text-blue-400 text-xs" />
+                                            <Icon className="fas fa-sliders-h text-teal-700 dark:text-teal-400 text-xs" />
                                             Booking Rules &amp; Quotas (Optional)
                                         </h3>
                                         <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
@@ -1457,7 +1457,7 @@ const InfrastructureManagement = ({
                                 </div>
                             </div>
 
-                            <div className="px-4 sm:px-6 py-3 border-t dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/50 flex justify-end gap-2 shrink-0">
+                            <div className="px-4 sm:px-6 py-3 border-t dark:border-white/10 bg-gray-50/80 dark:bg-[#0B1120]/50 flex justify-end gap-2 shrink-0">
                                 <button
                                     type="button"
                                     onClick={closeEditModal}
@@ -1512,9 +1512,9 @@ const InfrastructureManagement = ({
                         aria-modal="true"
                         aria-labelledby="ms-sync-guide-title"
                         tabIndex={-1}
-                        className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-3xl w-full border dark:border-gray-700 max-h-[90dvh] flex flex-col overflow-hidden"
+                        className="bg-white dark:bg-[#111827] rounded-xl shadow-2xl max-w-3xl w-full border dark:border-white/10 max-h-[90dvh] flex flex-col overflow-hidden"
                     >
-                        <div className="px-4 sm:px-6 py-3.5 border-b dark:border-gray-700 flex justify-between items-center gap-2 shrink-0">
+                        <div className="px-4 sm:px-6 py-3.5 border-b dark:border-white/10 flex justify-between items-center gap-2 shrink-0">
                             <h2 id="ms-sync-guide-title" className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 min-w-0">
                                 <Icon className="fas fa-sync-alt text-indigo-600 dark:text-indigo-400 shrink-0" />
                                 <span className="break-words">Microsoft Bookings Power Automate Setup (Zero Admin Consent)</span>
@@ -1533,7 +1533,7 @@ const InfrastructureManagement = ({
                             <div className="p-3 bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
                                 <p className="font-semibold">No Entra ID App Registration or IT Tenant Admin approval needed.</p>
                                 <p>
-                                    Create two Power Automate cloud flows under your personal M365 account (which already owns or has staff access to the instrument&apos;s Bookings page). Set <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">MS_BOOKINGS_SYNC_SECRET</code> via <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">supabase secrets set</code> and replace <code className="font-mono bg-white/70 dark:bg-gray-900 px-1 rounded break-all">YOUR_SYNC_SECRET</code> below.
+                                    Create two Power Automate cloud flows under your personal M365 account (which already owns or has staff access to the instrument&apos;s Bookings page). Set <code className="font-mono bg-white/70 dark:bg-[#0B1120] px-1 rounded break-all">MS_BOOKINGS_SYNC_SECRET</code> via <code className="font-mono bg-white/70 dark:bg-[#0B1120] px-1 rounded break-all">supabase secrets set</code> and replace <code className="font-mono bg-white/70 dark:bg-[#0B1120] px-1 rounded break-all">YOUR_SYNC_SECRET</code> below.
                                 </p>
                             </div>
 
@@ -1558,12 +1558,12 @@ const InfrastructureManagement = ({
                             )}
 
                             {/* Flow 1: Inbound */}
-                            <div className="space-y-2.5 border dark:border-gray-700 rounded-lg p-4 min-w-0">
+                            <div className="space-y-2.5 border dark:border-white/10 rounded-lg p-4 min-w-0">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
                                         Flow 1 (Inbound): Microsoft Bookings → MMI-LIMS
                                     </h3>
-                                    <span className="text-[11px] bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 px-2 py-0.5 rounded font-semibold">
+                                    <span className="text-[11px] bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-200 px-2 py-0.5 rounded font-semibold">
                                         Standard Bookings Trigger
                                     </span>
                                 </div>
@@ -1581,7 +1581,7 @@ const InfrastructureManagement = ({
                                             Copy URL
                                         </button>
                                     </div>
-                                    <pre className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded p-2.5 overflow-x-auto text-gray-800 dark:text-gray-200 max-w-full">{`POST ${syncEndpointUrl}?action=inbound
+                                    <pre className="text-[11px] font-mono bg-gray-50 dark:bg-[#0B1120] border dark:border-white/10 rounded p-2.5 overflow-x-auto text-gray-800 dark:text-gray-200 max-w-full">{`POST ${syncEndpointUrl}?action=inbound
 Authorization: Bearer YOUR_SYNC_SECRET
 Content-Type: application/json
 
@@ -1618,7 +1618,7 @@ Content-Type: application/json
                             </div>
 
                             {/* Flow 2: Outbound */}
-                            <div className="space-y-2.5 border dark:border-gray-700 rounded-lg p-4 min-w-0">
+                            <div className="space-y-2.5 border dark:border-white/10 rounded-lg p-4 min-w-0">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
                                         Flow 2 (Outbound): MMI-LIMS → Microsoft Bookings Native Appointment
@@ -1631,7 +1631,7 @@ Content-Type: application/json
                                     <li className="min-w-0">
                                         <strong>Poll Outbox</strong> (every 1–5 min via <strong>RSS → When a feed item is published</strong> or <strong>Recurrence + RSS → List all RSS feed items</strong>):
                                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1.5 min-w-0">
-                                            <code className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
+                                            <code className="text-[11px] font-mono bg-gray-50 dark:bg-[#0B1120] border dark:border-white/10 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
                                                 {`${syncEndpointUrl}?action=outbox&secret=YOUR_SYNC_SECRET`}
                                             </code>
                                             <button
@@ -1657,7 +1657,7 @@ Content-Type: application/json
                                     <li className="min-w-0">
                                         <strong>Acknowledge Job</strong> (via <strong>RSS → List all RSS feed items</strong> or HTTP POST) so MMI-LIMS saves the new Bookings Appointment ID:
                                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-1.5 min-w-0">
-                                            <code className="text-[11px] font-mono bg-gray-50 dark:bg-gray-900 border dark:border-gray-700 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
+                                            <code className="text-[11px] font-mono bg-gray-50 dark:bg-[#0B1120] border dark:border-white/10 rounded px-2 py-1 min-w-0 w-full sm:flex-1 overflow-x-auto whitespace-nowrap">
                                                 {`${syncEndpointUrl}?action=ack&secret=YOUR_SYNC_SECRET&job_id=@{body('Parse_JSON')?['job_id']}&external_id=@{body('Invoke_an_HTTP_request')?['id']}`}
                                             </code>
                                             <button
@@ -1673,7 +1673,7 @@ Content-Type: application/json
                             </div>
                         </div>
 
-                        <div className="px-4 sm:px-6 py-3 border-t dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/50 flex justify-end shrink-0">
+                        <div className="px-4 sm:px-6 py-3 border-t dark:border-white/10 bg-gray-50/80 dark:bg-[#0B1120]/50 flex justify-end shrink-0">
                             <button
                                 type="button"
                                 onClick={() => setIsSyncGuideOpen(false)}

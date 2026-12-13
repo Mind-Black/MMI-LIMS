@@ -4,14 +4,14 @@
  */
 @layer components {
     .input-field {
-        @apply w-full px-3.5 sm:px-4 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[38px] border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none bg-white dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400;
+        @apply w-full px-3.5 sm:px-4 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[38px] border border-[var(--c3-button-border)] rounded-lg focus:ring-2 focus:ring-teal-500/40 focus:border-[var(--c3-teal)] transition-all outline-none bg-[var(--c3-surface)] text-[var(--c3-ink)] placeholder:text-[var(--c3-muted)];
     }
 
     .label {
-        @apply block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1;
+        @apply block text-sm font-medium text-[var(--c3-secondary)] mb-1;
     }
 
     .select-input {
-        @apply text-base sm:text-sm min-h-[44px] sm:min-h-[38px] border dark:border-gray-600 px-3 py-2 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white transition-colors focus:ring-2 focus:ring-blue-500 outline-none;
+        @apply text-base sm:text-sm min-h-[44px] sm:min-h-[38px] border border-[var(--c3-button-border)] px-3 py-2 rounded-lg bg-[var(--c3-surface)] text-[var(--c3-ink)] transition-colors focus:ring-2 focus:ring-teal-500/40 focus:border-[var(--c3-teal)] outline-none;
     }
 }

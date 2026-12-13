@@ -153,12 +153,12 @@ const InventoryCsvModalContent = ({
                 aria-modal="true"
                 aria-labelledby="inventory-csv-modal-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-4xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-gray-700"
+                className="bg-white dark:bg-[#111827] rounded-xl shadow-2xl max-w-4xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-white/10"
             >
                 {/* Header */}
-                <div className="flex justify-between items-center border-b dark:border-gray-700 pb-3">
+                <div className="flex justify-between items-center border-b dark:border-white/10 pb-3">
                     <div className="flex items-center gap-2.5">
-                        <Icon className="fas fa-file-csv text-blue-600 dark:text-blue-400 text-xl" />
+                        <Icon className="fas fa-file-csv text-teal-700 dark:text-teal-400 text-xl" />
                         <div>
                             <h3 id="inventory-csv-modal-title" className="text-xl font-bold text-gray-900 dark:text-gray-100">
                                 Inventory CSV Import & Export
@@ -179,12 +179,12 @@ const InventoryCsvModalContent = ({
                 </div>
 
                 {/* Quick Template & Export Banner */}
-                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h4 className="text-sm font-bold text-blue-900 dark:text-blue-200">
+                        <h4 className="text-sm font-bold text-teal-900 dark:text-teal-200">
                             CSV Templates & Backup Export
                         </h4>
-                        <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">
+                        <p className="text-xs text-teal-700 dark:text-teal-300 mt-0.5">
                             Download a sample template or export all active items and lots from the current catalog.
                         </p>
                     </div>
@@ -234,7 +234,7 @@ const InventoryCsvModalContent = ({
                 </div>
 
                 {/* File Dropzone */}
-                <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center hover:border-blue-500 transition">
+                <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center hover:border-teal-600 transition">
                     <input
                         ref={fileInputRef}
                         type="file"
@@ -327,10 +327,10 @@ const InventoryCsvModalContent = ({
                                     tabIndex={0}
                                     role="region"
                                     aria-label="CSV import preview"
-                                    className="max-h-64 overflow-auto border dark:border-gray-700 rounded-lg text-xs"
+                                    className="max-h-64 overflow-auto border dark:border-white/10 rounded-lg text-xs"
                                 >
                                     <table className="w-full text-left border-collapse">
-                                        <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 border-b dark:border-gray-700 text-gray-600 dark:text-gray-300">
+                                        <thead className="bg-gray-50 dark:bg-[#0B1120] sticky top-0 border-b dark:border-white/10 text-gray-600 dark:text-gray-300">
                                             <tr>
                                                 <th className="p-2">Row</th>
                                                 <th className="p-2">Item Name</th>
@@ -342,7 +342,7 @@ const InventoryCsvModalContent = ({
                                                 <th className="p-2">Location</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y dark:divide-gray-700">
+                                        <tbody className="divide-y dark:divide-white/10">
                                             {previewRows.map((rec) => {
                                                 const catLabel =
                                                     INVENTORY_MAJOR_CATEGORIES[rec.item.major_category]?.shortLabel ||
@@ -350,7 +350,7 @@ const InventoryCsvModalContent = ({
                                                 const lotLabel =
                                                     [rec.lot.lot_number, rec.lot.box_code].filter(Boolean).join(' / ') || '—';
                                                 return (
-                                                    <tr key={rec.rowNumber} className="hover:bg-blue-50/30 dark:hover:bg-blue-900/10">
+                                                    <tr key={rec.rowNumber} className="hover:bg-teal-50/30 dark:hover:bg-teal-900/10">
                                                         <td className="p-2 font-mono text-gray-500 dark:text-gray-400">
                                                             {rec.rowNumber}
                                                         </td>
@@ -387,7 +387,7 @@ const InventoryCsvModalContent = ({
                 )}
 
                 {/* Footer */}
-                <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-gray-700">
+                <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-white/10">
                     <button
                         type="button"
                         onClick={onClose}

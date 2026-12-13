@@ -370,12 +370,12 @@ const AddInfrastructureModal = ({
                 aria-modal="true"
                 aria-labelledby="add-infra-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-gray-700"
+                className="bg-white dark:bg-[#111827] rounded-xl shadow-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-white/10"
             >
                 {/* Header */}
-                <div className="flex justify-between items-center border-b dark:border-gray-700 pb-3">
+                <div className="flex justify-between items-center border-b dark:border-white/10 pb-3">
                     <div className="flex items-center gap-2">
-                        <Icon className="fas fa-server text-blue-600 dark:text-blue-400 text-xl" />
+                        <Icon className="fas fa-server text-teal-700 dark:text-teal-400 text-xl" />
                         <h3 id="add-infra-title" className="text-xl font-bold text-gray-900 dark:text-gray-100">
                             Add Laboratory Infrastructure
                         </h3>
@@ -391,12 +391,12 @@ const AddInfrastructureModal = ({
                 </div>
 
                 {/* Modality Mode Tabs */}
-                <div className="flex border-b border-gray-200 dark:border-gray-700">
+                <div className="flex border-b border-gray-200 dark:border-white/10">
                     <button
                         type="button"
                         onClick={() => setMode('single')}
                         className={`flex items-center gap-2 py-2 px-4 text-sm font-semibold border-b-2 transition ${mode === 'single'
-                            ? 'border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400'
+                            ? 'border-teal-700 text-teal-700 dark:text-teal-400 dark:border-teal-400'
                             : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
                             }`}
                     >
@@ -407,7 +407,7 @@ const AddInfrastructureModal = ({
                         type="button"
                         onClick={() => setMode('bulk')}
                         className={`flex items-center gap-2 py-2 px-4 text-sm font-semibold border-b-2 transition ${mode === 'bulk'
-                            ? 'border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400'
+                            ? 'border-teal-700 text-teal-700 dark:text-teal-400 dark:border-teal-400'
                             : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
                             }`}
                     >
@@ -518,7 +518,7 @@ const AddInfrastructureModal = ({
                                         <button
                                             type="button"
                                             onClick={() => setIsPricingModalOpen(true)}
-                                            className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-normal normal-case"
+                                            className="text-xs text-teal-700 dark:text-teal-400 hover:underline cursor-pointer font-normal normal-case"
                                         >
                                             (view rates & modes)
                                         </button>
@@ -545,7 +545,7 @@ const AddInfrastructureModal = ({
                                         type="checkbox"
                                         checked={formData.license_req}
                                         onChange={(e) => handleInputChange('license_req', e.target.checked)}
-                                        className="w-5 h-5 shrink-0 rounded text-blue-600 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                                        className="w-5 h-5 shrink-0 rounded text-teal-700 focus:ring-teal-500 dark:focus:ring-teal-500 dark:ring-offset-[#111827] focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
                                     />
                                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Require Operator License
@@ -594,10 +594,10 @@ const AddInfrastructureModal = ({
                             </div>
 
                             {/* Booking Rules & Quotas (Optional) */}
-                            <div className="md:col-span-2 space-y-3 p-3.5 bg-slate-50/80 dark:bg-gray-900/40 rounded-lg border border-gray-200 dark:border-gray-700">
+                            <div className="md:col-span-2 space-y-3 p-3.5 bg-slate-50/80 dark:bg-[#0B1120]/40 rounded-lg border border-gray-200 dark:border-white/10">
                                 <div>
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                                        <Icon className="fas fa-sliders-h text-blue-600 dark:text-blue-400 text-xs" />
+                                        <Icon className="fas fa-sliders-h text-teal-700 dark:text-teal-400 text-xs" />
                                         Booking Rules &amp; Quotas (Optional)
                                     </h4>
                                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
@@ -676,7 +676,7 @@ const AddInfrastructureModal = ({
                         </div>
 
                         {/* Modal Footer */}
-                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-gray-700">
+                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-white/10">
                             <button
                                 type="button"
                                 onClick={handleClose}
@@ -701,12 +701,12 @@ const AddInfrastructureModal = ({
                 {mode === 'bulk' && (
                     <div className="space-y-4">
                         {/* Download Template Banner */}
-                        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <h4 className="text-sm font-bold text-blue-900 dark:text-blue-200">
+                                <h4 className="text-sm font-bold text-teal-900 dark:text-teal-200">
                                     Standard CSV Format
                                 </h4>
-                                <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">
+                                <p className="text-xs text-teal-700 dark:text-teal-300 mt-0.5">
                                     Use our pre-configured template with proper column headers and sample equipment.
                                 </p>
                             </div>
@@ -732,7 +732,7 @@ const AddInfrastructureModal = ({
                         </div>
 
                         {/* Upload Dropzone */}
-                        <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center hover:border-blue-500 transition">
+                        <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center hover:border-teal-600 transition">
                             <input
                                 ref={fileInputRef}
                                 type="file"
@@ -780,7 +780,7 @@ const AddInfrastructureModal = ({
                                             New: {csvParsed.newRows?.length ?? csvParsed.validRows.length}
                                         </span>
                                         {csvParsed.existingRows?.length > 0 && (
-                                            <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded flex items-center gap-1">
+                                            <span className="bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded flex items-center gap-1">
                                                 <Icon className="fas fa-shield-alt text-[10px]" /> Already in DB (Skipped): {csvParsed.existingRows.length}
                                             </span>
                                         )}
@@ -793,9 +793,9 @@ const AddInfrastructureModal = ({
                                 </div>
 
                                 {/* Preview Table */}
-                                <div tabIndex={0} role="region" aria-label="CSV import preview" className="max-h-60 overflow-auto border dark:border-gray-700 rounded-lg text-xs">
+                                <div tabIndex={0} role="region" aria-label="CSV import preview" className="max-h-60 overflow-auto border dark:border-white/10 rounded-lg text-xs">
                                     <table className="w-full text-left border-collapse">
-                                        <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0 border-b dark:border-gray-700">
+                                        <thead className="bg-gray-50 dark:bg-[#0B1120] sticky top-0 border-b dark:border-white/10">
                                             <tr>
                                                 <th className="p-2">Name</th>
                                                 <th className="p-2">Category</th>
@@ -806,9 +806,9 @@ const AddInfrastructureModal = ({
                                                 <th className="p-2">Status / Action</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y dark:divide-gray-700">
+                                        <tbody className="divide-y dark:divide-white/10">
                                             {(csvParsed.newRows || csvParsed.validRows).map((row, idx) => (
-                                                <tr key={`valid-${idx}`} className="hover:bg-blue-50/20">
+                                                <tr key={`valid-${idx}`} className="hover:bg-teal-50/20">
                                                     <td className="p-2 font-medium text-gray-800 dark:text-gray-200">{row.name}</td>
                                                     <td className="p-2 text-gray-600 dark:text-gray-400">{row.category}</td>
                                                     <td className="p-2"><RateCategoryBadge rate={row.rate_category} /></td>
@@ -821,9 +821,9 @@ const AddInfrastructureModal = ({
                                                 </tr>
                                             ))}
                                             {csvParsed.existingRows?.map((row, idx) => (
-                                                <tr key={`existing-${idx}`} className="bg-blue-50/40 dark:bg-blue-900/10 opacity-75">
+                                                <tr key={`existing-${idx}`} className="bg-teal-50/40 dark:bg-teal-900/10 opacity-75">
                                                     <td className="p-2 font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                                                        <Icon className="fas fa-database text-blue-500 text-[10px]" />
+                                                        <Icon className="fas fa-database text-teal-600 text-[10px]" />
                                                         {row.name}
                                                     </td>
                                                     <td className="p-2 text-gray-500 dark:text-gray-400">{row.category}</td>
@@ -831,7 +831,7 @@ const AddInfrastructureModal = ({
                                                     <td className="p-2 text-gray-500 dark:text-gray-400">{row.location || '—'}</td>
                                                     <td className="p-2"><StatusBadge status={row.status} /></td>
                                                     <td className="p-2 text-gray-500 dark:text-gray-400">{row.license_req ? 'Required' : 'None'}</td>
-                                                    <td className="p-2 text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1">
+                                                    <td className="p-2 text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
                                                         <Icon className="fas fa-shield-alt" /> In DB (Protected)
                                                     </td>
                                                 </tr>
@@ -856,7 +856,7 @@ const AddInfrastructureModal = ({
                         )}
 
                         {/* Modal Footer */}
-                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-gray-700">
+                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-white/10">
                             <button
                                 type="button"
                                 onClick={handleClose}

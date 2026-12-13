@@ -4,7 +4,7 @@
  */
 @layer components {
     .card {
-        @apply bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 transition-colors;
+        @apply bg-[var(--c3-surface)] rounded-xl border border-[var(--c3-border)] shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-none transition-colors;
     }
 
     .card-hover {
@@ -12,7 +12,7 @@
     }
 
     .card-header {
-        @apply p-4 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex justify-between items-center transition-colors;
+        @apply p-4 border-b border-[var(--c3-border)] bg-[var(--c3-surface-muted)]/60 flex justify-between items-center transition-colors;
     }
 
     .card-body {

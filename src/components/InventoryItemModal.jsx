@@ -308,13 +308,13 @@ const InventoryItemModalContent = ({
                 aria-modal="true"
                 aria-labelledby="inventory-item-modal-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-gray-700"
+                className="bg-white dark:bg-[#111827] rounded-xl shadow-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-white/10"
             >
                 {/* Header */}
-                <div className="flex justify-between items-center border-b dark:border-gray-700 pb-3">
+                <div className="flex justify-between items-center border-b dark:border-white/10 pb-3">
                     <div className="flex items-center gap-2.5">
                         <Icon
-                            className={`fas ${isEditing ? 'fa-edit' : 'fa-plus'} text-blue-600 dark:text-blue-400 text-xl`}
+                            className={`fas ${isEditing ? 'fa-edit' : 'fa-plus'} text-teal-700 dark:text-teal-400 text-xl`}
                         />
                         <h3 id="inventory-item-modal-title" className="text-xl font-bold text-gray-900 dark:text-gray-100">
                             {isEditing ? 'Edit Inventory Item' : 'Add Inventory Item'}
@@ -518,9 +518,9 @@ const InventoryItemModalContent = ({
 
                     {/* Chemical / Cleanroom Safety & Storage Fields */}
                     {!isWafer && (
-                        <div className="card p-4 bg-gray-50/70 dark:bg-gray-900/40 space-y-4">
+                        <div className="card p-4 bg-gray-50/70 dark:bg-[#0B1120]/40 space-y-4">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
-                                <Icon className="fas fa-flask text-blue-500" />
+                                <Icon className="fas fa-flask text-teal-600" />
                                 Chemical & Safety Details
                             </h4>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -587,7 +587,7 @@ const InventoryItemModalContent = ({
                                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${
                                                     selected
                                                         ? `${hazard.badgeClass} ring-2 ring-blue-500/40`
-                                                        : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                                        : 'bg-white dark:bg-[#111827] text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-[#161F33]'
                                                 }`}
                                             >
                                                 <Icon className={`fas ${HAZARD_ICONS[hazard.id] || 'fa-exclamation-triangle'} text-[11px]`} />
@@ -602,7 +602,7 @@ const InventoryItemModalContent = ({
 
                     {/* Wafer Specs Section */}
                     {isWafer && (
-                        <div className="card p-4 bg-gray-50/70 dark:bg-gray-900/40 space-y-4">
+                        <div className="card p-4 bg-gray-50/70 dark:bg-[#0B1120]/40 space-y-4">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
                                 <Icon className="fas fa-disc text-indigo-500" />
                                 Wafer Specifications
@@ -763,7 +763,7 @@ const InventoryItemModalContent = ({
                     </div>
 
                     {/* Governance Section */}
-                    <div className="card p-4 bg-gray-50/70 dark:bg-gray-900/40 space-y-4">
+                    <div className="card p-4 bg-gray-50/70 dark:bg-[#0B1120]/40 space-y-4">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
                             <Icon className="fas fa-user-shield text-emerald-500" />
                             Governance & Custody
@@ -816,7 +816,7 @@ const InventoryItemModalContent = ({
                                     type="checkbox"
                                     checked={formData.requires_approval}
                                     onChange={(e) => handleFieldChange('requires_approval', e.target.checked)}
-                                    className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600"
+                                    className="w-4 h-4 rounded text-teal-700 focus:ring-teal-500 dark:bg-gray-700 dark:border-gray-600"
                                 />
                                 <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Requires approval before withdrawal/checkout
@@ -828,7 +828,7 @@ const InventoryItemModalContent = ({
                                     type="checkbox"
                                     checked={formData.is_returnable}
                                     onChange={(e) => handleFieldChange('is_returnable', e.target.checked)}
-                                    className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600"
+                                    className="w-4 h-4 rounded text-teal-700 focus:ring-teal-500 dark:bg-gray-700 dark:border-gray-600"
                                 />
                                 <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Item is returnable (supports checkout)
@@ -838,7 +838,7 @@ const InventoryItemModalContent = ({
                     </div>
 
                     {/* Footer */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t dark:border-gray-700">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t dark:border-white/10">
                         {isEditing ? (
                             <div className="flex items-center gap-2">
                                 {!confirmArchive ? (

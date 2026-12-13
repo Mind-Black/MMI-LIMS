@@ -11,8 +11,8 @@ const Toast = ({ message, type = 'success', onClose }) => {
     const isError = type === 'error';
 
     return (
-        <div role={isError ? 'alert' : 'status'} aria-live={isError ? 'assertive' : 'polite'} className="fixed left-3 right-3 sm:left-auto sm:right-6 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 sm:max-w-md bg-gray-800 text-white px-4 py-3 sm:px-5 sm:py-4 rounded-xl shadow-lg z-[70] flex items-center gap-3 toast-enter">
-            <Icon className={`fas ${isError ? 'fa-exclamation-circle text-red-400' : 'fa-check-circle text-green-400'} text-xl`} />
+        <div role={isError ? 'alert' : 'status'} aria-live={isError ? 'assertive' : 'polite'} className="fixed left-3 right-3 sm:left-auto sm:right-6 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 sm:max-w-md bg-[#0F172A] border border-white/10 text-white px-4 py-3 sm:px-5 sm:py-4 rounded-xl shadow-lg z-[70] flex items-center gap-3 toast-enter">
+            <Icon className={`fas ${isError ? 'fa-exclamation-circle text-red-400' : 'fa-check-circle text-teal-400'} text-xl`} />
             <div className="min-w-0 flex-1">
                 <h4 className="font-bold text-sm capitalize">{type}</h4>
                 <p className="text-xs text-gray-300 break-words">{message}</p>

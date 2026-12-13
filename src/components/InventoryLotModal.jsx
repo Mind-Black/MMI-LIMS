@@ -135,13 +135,13 @@ const InventoryLotModalContent = ({
                 aria-modal="true"
                 aria-labelledby="inventory-lot-modal-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-gray-700"
+                className="bg-white dark:bg-[#111827] rounded-xl shadow-2xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-5 transition-colors border dark:border-white/10"
             >
                 {/* Header */}
-                <div className="flex justify-between items-start gap-3 border-b dark:border-gray-700 pb-3">
+                <div className="flex justify-between items-start gap-3 border-b dark:border-white/10 pb-3">
                     <div className="flex items-start gap-2.5 min-w-0">
                         <Icon
-                            className={`fas ${isEditing ? 'fa-edit' : 'fa-plus'} text-blue-600 dark:text-blue-400 text-xl mt-0.5 shrink-0`}
+                            className={`fas ${isEditing ? 'fa-edit' : 'fa-plus'} text-teal-700 dark:text-teal-400 text-xl mt-0.5 shrink-0`}
                         />
                         <div className="min-w-0">
                             <h3 id="inventory-lot-modal-title" className="text-xl font-bold text-gray-900 dark:text-gray-100">
@@ -402,7 +402,7 @@ const InventoryLotModalContent = ({
                     </div>
 
                     {/* Footer */}
-                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-gray-700">
+                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t dark:border-white/10">
                         <button
                             type="button"
                             onClick={onClose}

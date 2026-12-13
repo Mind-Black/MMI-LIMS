@@ -72,17 +72,17 @@ const ApplyTrainingModal = ({ isOpen, onClose, tool, user, profile, onSuccess })
                 aria-modal="true"
                 aria-labelledby="apply-training-title"
                 tabIndex={-1}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-4 border dark:border-gray-700 transition-colors"
+                className="bg-[var(--c3-surface)] rounded-2xl shadow-2xl max-w-lg w-full max-h-[92dvh] overflow-y-auto modal-scroll p-4 sm:p-6 space-y-4 border border-[var(--c3-border)] transition-colors"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="flex justify-between items-start border-b dark:border-gray-700 pb-3">
+                <div className="flex justify-between items-start border-b border-[var(--c3-border)] pb-3">
                     <div>
-                        <h3 id="apply-training-title" className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                            <Icon className="fas fa-graduation-cap text-blue-600 dark:text-blue-400" />
+                        <h3 id="apply-training-title" className="text-lg font-bold text-[var(--c3-ink)] flex items-center gap-2">
+                            <Icon className="fas fa-graduation-cap text-[var(--c3-teal)]" />
                             Apply for Equipment Training
                         </h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        <p className="text-xs text-[var(--c3-muted)] mt-0.5">
                             {tool.name} &bull; {tool.category} &bull; {tool.location || 'Lab'}
                         </p>
                     </div>
@@ -97,19 +97,19 @@ const ApplyTrainingModal = ({ isOpen, onClose, tool, user, profile, onSuccess })
                 </div>
 
                 {/* Tool Responsible Contact Banner */}
-                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/40 rounded-lg p-3 text-xs text-blue-800 dark:text-blue-200 space-y-1">
+                <div className="bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] rounded-xl p-3 text-xs text-[#0F514B] dark:text-teal-200 space-y-1">
                     <div className="font-semibold flex items-center gap-1.5">
-                        <Icon className="fas fa-user-shield text-blue-600 dark:text-blue-400" />
+                        <Icon className="fas fa-user-shield text-[var(--c3-teal)]" />
                         Tool Responsible: {responsible ? `${responsible.first_name || ''} ${responsible.last_name || ''}`.trim() : 'Lab Administrator'}
                     </div>
                     {responsible?.job_title && (
-                        <p className="text-blue-700 dark:text-blue-300">{responsible.job_title}</p>
+                        <p className="opacity-85">{responsible.job_title}</p>
                     )}
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-blue-600 dark:text-blue-400">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[var(--c3-teal)]">
                         {responsible?.email && (
                             <span className="flex items-center gap-1">
                                 <Icon className="fas fa-envelope text-xs" />
-                                <a href={`mailto:${responsible.email}`} className="underline hover:text-blue-800 dark:hover:text-blue-200">{responsible.email}</a>
+                                <a href={`mailto:${responsible.email}`} className="underline hover:opacity-80">{responsible.email}</a>
                             </span>
                         )}
                         {responsible?.phone && (
@@ -124,7 +124,7 @@ const ApplyTrainingModal = ({ isOpen, onClose, tool, user, profile, onSuccess })
                 {/* Application Form */}
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label htmlFor="preferred-training-date" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                        <label htmlFor="preferred-training-date" className="block text-xs font-semibold text-[var(--c3-secondary)] uppercase mb-1">
                             Preferred Training Date *
                         </label>
                         <input
@@ -136,13 +136,13 @@ const ApplyTrainingModal = ({ isOpen, onClose, tool, user, profile, onSuccess })
                             onChange={(e) => setPreferredDate(e.target.value)}
                             className="input-field"
                         />
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                        <p className="text-[11px] text-[var(--c3-muted)] mt-1">
                             Training schedule will be finalized with the Tool Responsible.
                         </p>
                     </div>
 
                     <div>
-                        <label htmlFor="training-description" className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase mb-1">
+                        <label htmlFor="training-description" className="block text-xs font-semibold text-[var(--c3-secondary)] uppercase mb-1">
                             Short Description & Purpose *
                         </label>
                         <textarea
@@ -156,12 +156,12 @@ const ApplyTrainingModal = ({ isOpen, onClose, tool, user, profile, onSuccess })
                         ></textarea>
                     </div>
 
-                    <div className="bg-gray-50 dark:bg-gray-750 p-2.5 rounded text-xs text-gray-600 dark:text-gray-300 flex items-center gap-2">
-                        <Icon className="fas fa-info-circle text-blue-500" />
+                    <div className="bg-[var(--c3-surface-muted)] border border-[var(--c3-border)] p-2.5 rounded-lg text-xs text-[var(--c3-secondary)] flex items-center gap-2">
+                        <Icon className="fas fa-info-circle text-[var(--c3-teal)]" />
                         <span>Upon approval, your account will be granted <strong>Level I (In Training)</strong> access.</span>
                     </div>
 
-                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t dark:border-gray-700">
+                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t border-[var(--c3-border)]">
                         <button
                             type="button"
                             onClick={onClose}

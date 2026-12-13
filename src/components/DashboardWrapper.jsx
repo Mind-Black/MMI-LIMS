@@ -106,9 +106,9 @@ const DashboardWrapper = ({ session, onLogout }) => {
 
     if (!session?.user?.id) {
         return (
-            <div className="min-h-dvh flex items-center justify-center bg-gray-100 dark:bg-gray-900 p-4 transition-colors">
-                <div className="bg-white dark:bg-gray-800 p-5 sm:p-8 rounded-lg shadow-xl max-w-md w-full text-center">
-                    <p className="text-gray-600 dark:text-gray-300">No active session found.</p>
+            <div className="min-h-dvh flex items-center justify-center bg-[var(--c3-canvas)] p-4 transition-colors">
+                <div className="bg-[var(--c3-surface)] border border-[var(--c3-border)] p-5 sm:p-8 rounded-2xl shadow-xl max-w-md w-full text-center">
+                    <p className="text-[var(--c3-secondary)]">No active session found.</p>
                     <button onClick={onLogout} className="mt-4 btn btn-primary">Sign In</button>
                 </div>
             </div>
@@ -117,7 +117,7 @@ const DashboardWrapper = ({ session, onLogout }) => {
 
     if (status === 'loading') {
         return (
-            <div className="flex items-center justify-center h-dvh bg-gray-100 dark:bg-gray-900 transition-colors">
+            <div className="flex items-center justify-center h-dvh bg-[var(--c3-canvas)] transition-colors">
                 <LoadingSpinner />
             </div>
         );
@@ -125,13 +125,13 @@ const DashboardWrapper = ({ session, onLogout }) => {
 
     if (status === 'error') {
         return (
-            <div className="min-h-dvh flex items-center justify-center bg-gray-100 dark:bg-gray-900 p-4 transition-colors">
-                <div className="bg-white dark:bg-gray-800 p-5 sm:p-8 rounded-lg shadow-xl max-w-md w-full text-center border-t-4 border-red-500">
+            <div className="min-h-dvh flex items-center justify-center bg-[var(--c3-canvas)] p-4 transition-colors">
+                <div className="bg-[var(--c3-surface)] border border-[var(--c3-border)] p-5 sm:p-8 rounded-2xl shadow-xl max-w-md w-full text-center border-t-4 border-t-red-500">
                     <div className="mb-4">
                         <Icon className="fas fa-exclamation-triangle text-5xl text-red-500" />
                     </div>
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">Unable to Load Account</h2>
-                    <p className="text-gray-600 dark:text-gray-300 text-sm mb-6">
+                    <h2 className="text-2xl font-bold text-[var(--c3-ink)] mb-2">Unable to Load Account</h2>
+                    <p className="text-[var(--c3-secondary)] text-sm mb-6">
                         {errorMessage || 'An error occurred while loading your profile data.'}
                     </p>
                     <div className="flex flex-wrap justify-center gap-3">
@@ -155,13 +155,13 @@ const DashboardWrapper = ({ session, onLogout }) => {
 
     if (status === 'pending' || (profile && !profile.is_approved)) {
         return (
-            <div className="min-h-dvh flex items-center justify-center bg-gray-100 dark:bg-gray-900 p-4 transition-colors">
-                <div className="bg-white dark:bg-gray-800 p-5 sm:p-8 rounded-lg shadow-xl max-w-md w-full text-center border-t-4 border-yellow-500">
+            <div className="min-h-dvh flex items-center justify-center bg-[var(--c3-canvas)] p-4 transition-colors">
+                <div className="bg-[var(--c3-surface)] border border-[var(--c3-border)] p-5 sm:p-8 rounded-2xl shadow-xl max-w-md w-full text-center border-t-4 border-t-amber-500">
                     <div className="mb-4">
-                        <Icon className="fas fa-clock text-5xl text-yellow-500 animate-pulse" />
+                        <Icon className="fas fa-clock text-5xl text-amber-500 animate-pulse" />
                     </div>
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-2">Account Pending Approval</h2>
-                    <p className="text-gray-600 dark:text-gray-300 text-sm mb-6">
+                    <h2 className="text-2xl font-bold text-[var(--c3-ink)] mb-2">Account Pending Approval</h2>
+                    <p className="text-[var(--c3-secondary)] text-sm mb-6">
                         Welcome, <strong>{profile?.first_name ? `${profile.first_name} ${profile.last_name}` : session.user.email}</strong>.
                         Your account requires administrator approval before you can access laboratory equipment bookings.
                         Please contact the lab manager.
