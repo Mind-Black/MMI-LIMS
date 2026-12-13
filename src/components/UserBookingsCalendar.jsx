@@ -684,10 +684,18 @@ const UserBookingsCalendar = ({
                                                 let endMins = timeToMinutes(booking.endTime);
                                                 if (endMins === 0 && startMins > 0) endMins = 1440;
                                                 const durationMins = Math.max(30, endMins - startMins);
-                                                const isCompact = durationMins <= 45;
+                                                const isMicro = durationMins <= 30;
+                                                const isShort = durationMins > 30 && durationMins <= 60;
                                                 const isNarrow = booking.width !== undefined && booking.width < 100;
-                                                const showProject = durationMins >= 60;
-                                                const showBottomBadge = durationMins >= 90;
+                                                const showProject = durationMins >= 75;
+                                                const showBottomBadge = durationMins >= 120;
+                                                const padClass = isMicro
+                                                    ? 'justify-center py-0 px-1.5'
+                                                    : durationMins <= 45
+                                                        ? `py-0.5 ${isNarrow ? 'px-1.5' : 'px-2'}`
+                                                        : durationMins < 120
+                                                            ? `py-1 ${isNarrow ? 'px-1.5' : 'px-2'}`
+                                                            : `py-1.5 ${isNarrow ? 'px-1.5' : 'px-2.5'}`;
                                                 const accentClass = TOOL_CATEGORY_ACCENTS[Math.abs(Number(booking.tool_id || 0)) % TOOL_CATEGORY_ACCENTS.length];
                                                 const statusLabel = isPending ? 'Pending Approval' : isInProgress ? 'In Progress' : isPast ? 'Completed' : 'Confirmed';
                                                 const baseStyle = getEventStyle(booking);
@@ -700,9 +708,7 @@ const UserBookingsCalendar = ({
                                                     <button
                                                         key={booking.ids[0]}
                                                         type="button"
-                                                        className={`flex flex-col items-start text-left border border-l-[3.5px] rounded-[8px] text-xs overflow-hidden transition-all hover:z-20 hover:shadow-md cursor-pointer ${
-                                                            isCompact ? 'px-1.5 py-0.5' : isNarrow ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
-                                                        } ${
+                                                        className={`flex flex-col items-start text-left border border-l-[3.5px] rounded-[8px] text-xs overflow-hidden transition-all hover:z-20 hover:shadow-md cursor-pointer ${padClass} ${
                                                             isPending
                                                                 ? 'bg-[#FEF8E7] dark:bg-amber-950/60 border-[#F7DFAA] dark:border-amber-700/60 border-l-[#D97706] text-[var(--c3-ink)]'
                                                                 : isInProgress
@@ -715,28 +721,35 @@ const UserBookingsCalendar = ({
                                                         onClick={() => onBookingClick && onBookingClick(booking)}
                                                         title={`${booking.tool_name}\n${booking.startTime} – ${booking.endTime} · ${booking.project || 'General'}\n${isPending ? 'Pending Approval (click to edit)' : `${statusLabel} (click to view/edit)`}`}
                                                     >
-                                                        {isCompact ? (
-                                                            <div className="w-full min-w-0 truncate font-semibold text-[11px] leading-tight pointer-events-none">
-                                                                <span>{booking.tool_name}</span>
-                                                                <span className="font-mono font-normal opacity-80 ml-1">{booking.startTime} – {booking.endTime}</span>
-                                                            </div>
+                                                        {isMicro ? (
+                                                            isNarrow ? (
+                                                                <div className="w-full min-w-0 truncate leading-none pointer-events-none">
+                                                                    <span className="font-bold text-[11px]">{booking.tool_name}</span>
+                                                                    <span className="font-mono text-[10px] text-[var(--c3-secondary)] ml-1">{booking.startTime} – {booking.endTime}</span>
+                                                                </div>
+                                                            ) : (
+                                                                <div className="w-full min-w-0 flex items-center justify-between gap-1.5 leading-none pointer-events-none">
+                                                                    <span className="min-w-0 flex-1 truncate font-bold text-[11px] leading-none">{booking.tool_name}</span>
+                                                                    <span className="shrink-0 font-mono text-[10px] leading-none text-[var(--c3-secondary)]">{booking.startTime} – {booking.endTime}</span>
+                                                                </div>
+                                                            )
                                                         ) : (
-                                                            <div className="w-full min-w-0 space-y-0.5 pointer-events-none">
-                                                                <div className={`font-bold text-[12px] leading-[1.2] ${durationMins <= 60 ? 'line-clamp-1' : 'line-clamp-2'}`}>
+                                                            <div className={`w-full min-w-0 pointer-events-none ${isShort ? 'space-y-0' : 'space-y-0.5'}`}>
+                                                                <div className={`font-bold ${isShort ? 'text-[11.5px] truncate' : durationMins < 120 ? 'text-[12px] truncate' : 'text-[12px] line-clamp-2'} leading-[1.2]`}>
                                                                     {booking.tool_name}
                                                                 </div>
-                                                                <div className="text-[var(--c3-secondary)] font-mono text-[10.5px] leading-tight truncate">
+                                                                <div className="text-[var(--c3-secondary)] font-mono text-[10.5px] leading-[1.15] truncate">
                                                                     {booking.startTime} – {booking.endTime}
                                                                 </div>
                                                                 {showProject && (
-                                                                    <div className="text-[var(--c3-secondary)] truncate text-[10.5px] leading-tight">
+                                                                    <div className="text-[var(--c3-secondary)] truncate text-[10.5px] leading-[1.15]">
                                                                         {booking.project || 'General'}
                                                                     </div>
                                                                 )}
                                                             </div>
                                                         )}
                                                         {showBottomBadge && (
-                                                            <div className="pt-1.5 flex items-center gap-1 pointer-events-none">
+                                                            <div className="pt-1 flex items-center gap-1 pointer-events-none">
                                                                 {isInProgress && userInitials && (
                                                                     <span className="w-[19px] h-[19px] rounded-full bg-white dark:bg-teal-950 border border-[#99F6E4] dark:border-teal-700 text-[8.5px] font-bold text-[var(--c3-teal)] flex items-center justify-center shrink-0">
                                                                         {userInitials}
