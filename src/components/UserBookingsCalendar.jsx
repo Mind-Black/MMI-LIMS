@@ -12,6 +12,7 @@ import {
     parseCalendarDate,
     timeToMinutes,
     isBookingInProgress,
+    isBookingPast,
     canFinishBookingEarly,
     isBookingStarted,
     LAB_TIMEZONE
@@ -20,6 +21,12 @@ import {
 const WEEKDAY_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+const TOOL_CATEGORY_ACCENTS = [
+    'bg-[#EFF6FF] dark:bg-sky-950/60 border-[#CBE0FE] dark:border-sky-800/60 border-l-[#2563EB] dark:border-l-sky-400',
+    'bg-[#EEF2FF] dark:bg-indigo-950/55 border-[#C7D2FE] dark:border-indigo-800/60 border-l-[#4F46E5] dark:border-l-indigo-400',
+    'bg-[#F0F9FF] dark:bg-cyan-950/55 border-[#BAE6FD] dark:border-cyan-800/60 border-l-[#0284C7] dark:border-l-cyan-400',
+    'bg-[#F0FDFA] dark:bg-teal-950/50 border-[#CCFBF1] dark:border-teal-800/60 border-l-[#0D9488] dark:border-l-teal-400',
+];
 
 const UserBookingsCalendar = ({
     bookings,
@@ -30,7 +37,10 @@ const UserBookingsCalendar = ({
     onFinishEarly,
     lastUpdated,
     onOpenCalendarSync,
-    userInitials = ''
+    userInitials = '',
+    historyStart = '',
+    onLoadOlderHistory,
+    onSlotClick
 }) => {
     const scrollContainerRef = useRef(null);
     const [mobileDate, setMobileDate] = useState(() => getVilniusNow().dateStr);
@@ -68,7 +78,7 @@ const UserBookingsCalendar = ({
         });
     }, [selectedDate]);
 
-    const PIXELS_PER_30_MINS = 26;
+    const PIXELS_PER_30_MINS = 24;
     const START_HOUR = 0;
 
     const [currentTime, setCurrentTime] = useState(new Date());
@@ -100,6 +110,14 @@ const UserBookingsCalendar = ({
             scrollContainerRef.current.scrollTop = Math.max(0, slotsFromStart * PIXELS_PER_30_MINS - 12);
         }
     }, [calendarView]);
+
+    useEffect(() => {
+        const weekStartStr = formatLocalDate(currentWeekStart);
+        const weekEndStr = formatLocalDate(addDays(currentWeekStart, 6));
+        if (selectedDate < weekStartStr || selectedDate > weekEndStr) {
+            setSelectedDate(weekStartStr);
+        }
+    }, [currentWeekStart, selectedDate]);
 
     const formatDate = (date) => formatLocalDate(date);
 
@@ -141,7 +159,10 @@ const UserBookingsCalendar = ({
         const endParts = (booking.endTime || '00:30').split(':').map(Number);
 
         const startOffset = (startParts[0] - START_HOUR) * 60 + startParts[1];
-        const endOffset = (endParts[0] - START_HOUR) * 60 + endParts[1];
+        let endOffset = (endParts[0] - START_HOUR) * 60 + endParts[1];
+        if (endOffset === 0 && startOffset > 0) {
+            endOffset = (24 - START_HOUR) * 60;
+        }
         const duration = Math.max(30, endOffset - startOffset);
 
         const top = (startOffset / 30) * PIXELS_PER_30_MINS;
@@ -178,9 +199,9 @@ const UserBookingsCalendar = ({
             onWeekChange(getMonday(prevMonth));
             return;
         }
-        const newDate = new Date(currentWeekStart);
-        newDate.setDate(newDate.getDate() - 7);
-        onWeekChange(newDate);
+        const prevWeek = addDays(currentWeekStart, -7);
+        setSelectedDate(formatDate(prevWeek));
+        onWeekChange(prevWeek);
     };
 
     const handleNext = () => {
@@ -197,9 +218,9 @@ const UserBookingsCalendar = ({
             onWeekChange(getMonday(nextMonth));
             return;
         }
-        const newDate = new Date(currentWeekStart);
-        newDate.setDate(newDate.getDate() + 7);
-        onWeekChange(newDate);
+        const nextWeek = addDays(currentWeekStart, 7);
+        setSelectedDate(formatDate(nextWeek));
+        onWeekChange(nextWeek);
     };
 
     const handleToday = () => {
@@ -207,6 +228,14 @@ const UserBookingsCalendar = ({
         setSelectedDate(todayStr);
         onWeekChange(getMonday(todayStr));
     };
+
+    const visibleStartStr = useMemo(() => {
+        if (calendarView === 'month') return monthCells[0]?.dateStr || '';
+        if (calendarView === 'day') return selectedDate;
+        return formatDate(currentWeekStart);
+    }, [calendarView, monthCells, selectedDate, currentWeekStart]);
+
+    const showHistoryBanner = Boolean(historyStart && visibleStartStr && visibleStartStr < historyStart && onLoadOlderHistory);
 
     const periodLabel = useMemo(() => {
         if (calendarView === 'day') {
@@ -224,7 +253,7 @@ const UserBookingsCalendar = ({
     return (
         <>
         {/* Mobile Agenda & 7-Day Strip (Concept 3) */}
-        <div className="md:hidden card p-3.5 space-y-3">
+        <div className={`${mobileWeekView ? 'hidden' : ''} md:hidden card p-3.5 space-y-3`}>
             <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1 min-w-0">
                     <button
@@ -399,18 +428,30 @@ const UserBookingsCalendar = ({
         </div>
 
         {/* Desktop & Tablet Weekly Reservation Calendar (Concept 3) */}
-        <div className={`${mobileWeekView ? 'flex' : 'hidden'} md:flex card rounded-[14px] flex-col overflow-hidden h-[min(74dvh,740px)] xl:h-full`}>
+        <div className={`${mobileWeekView ? 'flex' : 'hidden'} md:flex card rounded-[14px] flex-col overflow-hidden h-[min(74dvh,740px)] xl:h-full xl:min-h-0`}>
             {/* Integrated 3-Part Calendar Header */}
             <div className="min-h-[54px] px-4 xl:px-5 py-2.5 border-b border-[#EEF2F0] dark:border-[var(--c3-border)] bg-[var(--c3-surface)] flex flex-wrap items-center justify-between gap-3 shrink-0 transition-colors">
-                <h3 className="font-semibold text-[15px] xl:text-[16px] tracking-[-0.015em] text-[var(--c3-ink)]">
-                    Weekly Reservation Calendar
-                </h3>
+                <div className="flex items-center gap-2 min-w-0">
+                    {mobileWeekView && (
+                        <button
+                            type="button"
+                            onClick={() => setMobileWeekView(false)}
+                            className="md:hidden min-h-[36px] px-2.5 rounded-lg border border-[var(--c3-button-border)] text-xs font-semibold text-[var(--c3-teal)] hover:bg-[var(--c3-teal-tint)] flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                            <Icon className="fas fa-arrow-left text-[11px]" />
+                            <span>Day</span>
+                        </button>
+                    )}
+                    <h3 className="font-semibold text-[15px] xl:text-[16px] tracking-[-0.015em] text-[var(--c3-ink)] truncate">
+                        {calendarView === 'day' ? 'Daily Reservation Calendar' : calendarView === 'month' ? 'Monthly Reservation Calendar' : 'Weekly Reservation Calendar'}
+                    </h3>
+                </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
                     <button
                         type="button"
                         onClick={handlePrev}
-                        className="w-[26px] h-[28px] rounded-[6px] flex items-center justify-center text-[var(--c3-secondary)] hover:bg-[var(--c3-surface-muted)] cursor-pointer transition-colors"
+                        className="w-[26px] h-[28px] min-w-[var(--target-size)] min-h-[var(--target-size)] rounded-[6px] flex items-center justify-center text-[var(--c3-secondary)] hover:bg-[var(--c3-surface-muted)] cursor-pointer transition-colors"
                         aria-label={calendarView === 'day' ? 'Previous day' : calendarView === 'month' ? 'Previous month' : 'Previous week'}
                         title="Previous"
                     >
@@ -422,7 +463,7 @@ const UserBookingsCalendar = ({
                     <button
                         type="button"
                         onClick={handleNext}
-                        className="w-[26px] h-[28px] rounded-[6px] flex items-center justify-center text-[var(--c3-secondary)] hover:bg-[var(--c3-surface-muted)] cursor-pointer transition-colors"
+                        className="w-[26px] h-[28px] min-w-[var(--target-size)] min-h-[var(--target-size)] rounded-[6px] flex items-center justify-center text-[var(--c3-secondary)] hover:bg-[var(--c3-surface-muted)] cursor-pointer transition-colors"
                         aria-label={calendarView === 'day' ? 'Next day' : calendarView === 'month' ? 'Next month' : 'Next week'}
                         title="Next"
                     >
@@ -431,7 +472,7 @@ const UserBookingsCalendar = ({
                     <button
                         type="button"
                         onClick={handleToday}
-                        className="ml-1 px-2.5 h-[28px] rounded-[7px] border border-[var(--c3-button-border)] bg-[var(--c3-surface)] hover:bg-[var(--c3-teal-tint)] text-[11.5px] font-medium text-[var(--c3-ink)] shrink-0 cursor-pointer transition-colors"
+                        className="ml-1 px-2.5 h-[28px] min-h-[var(--target-size)] rounded-[7px] border border-[var(--c3-button-border)] bg-[var(--c3-surface)] hover:bg-[var(--c3-teal-tint)] text-[11.5px] font-medium text-[var(--c3-ink)] shrink-0 cursor-pointer transition-colors"
                     >
                         Today
                     </button>
@@ -449,7 +490,7 @@ const UserBookingsCalendar = ({
                                 type="button"
                                 onClick={() => setCalendarView(mode.id)}
                                 aria-pressed={calendarView === mode.id}
-                                className={`px-2 h-[24px] rounded-[5px] text-[11.5px] transition cursor-pointer ${
+                                className={`px-2 h-[24px] min-h-[var(--target-size)] rounded-[5px] text-[11.5px] transition cursor-pointer ${
                                     calendarView === mode.id
                                         ? 'bg-[var(--c3-teal)] text-white font-semibold shadow-2xs'
                                         : 'text-[var(--c3-secondary)] font-medium hover:text-[var(--c3-ink)]'
@@ -459,23 +500,36 @@ const UserBookingsCalendar = ({
                             </button>
                         ))}
                     </div>
-                    <div className="text-[12px] text-[var(--c3-muted)] hidden sm:flex items-center gap-1.5 whitespace-nowrap">
+                    <div className="text-[12px] text-[var(--c3-muted)] hidden sm:flex items-center gap-1.5 whitespace-nowrap" title={`Refreshed (${LAB_TIMEZONE})`}>
                         <Icon className="fas fa-sync-alt text-[11px]" />
-                        <span>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : LAB_TIMEZONE}</span>
+                        <span>{lastUpdated ? `Updated ${getVilniusNow(lastUpdated).timeStr}` : LAB_TIMEZONE}</span>
                     </div>
                     {onOpenCalendarSync && (
                         <button
                             type="button"
                             onClick={onOpenCalendarSync}
-                            className="lg:hidden px-2.5 h-7 rounded-lg border border-[var(--c3-button-border)] bg-[var(--c3-surface)] hover:bg-[var(--c3-teal-tint)] text-xs font-semibold text-[var(--c3-teal)] flex items-center gap-1.5 cursor-pointer"
+                            className="hidden lg:inline-flex items-center gap-1.5 px-2.5 h-[28px] rounded-[7px] border border-[var(--c3-button-border)] bg-[var(--c3-surface)] hover:bg-[var(--c3-teal-tint)] text-[11.5px] font-medium text-[var(--c3-ink)] cursor-pointer transition-colors"
                             title="Subscribe to calendar feed (ICS)"
                         >
-                            <Icon className="fas fa-calendar-plus text-xs" />
+                            <Icon className="fas fa-calendar-plus text-xs text-[var(--c3-teal)]" />
                             <span>Sync</span>
                         </button>
                     )}
                 </div>
             </div>
+
+            {showHistoryBanner && (
+                <div className="px-4 py-1.5 bg-[var(--c3-teal-tint)] border-b border-[var(--c3-border)] flex items-center justify-between gap-2 text-[11.5px] text-[var(--c3-secondary)] shrink-0">
+                    <span>Showing personal history from {historyStart} onward.</span>
+                    <button
+                        type="button"
+                        onClick={onLoadOlderHistory}
+                        className="font-semibold text-[var(--c3-teal)] hover:underline cursor-pointer shrink-0"
+                    >
+                        Load older history
+                    </button>
+                </div>
+            )}
 
             {calendarView === 'month' ? (
                 <div className="flex-1 overflow-auto custom-scroll p-3 flex flex-col">
@@ -496,7 +550,7 @@ const UserBookingsCalendar = ({
                                     <button
                                         type="button"
                                         onClick={() => { setSelectedDate(cell.dateStr); setCalendarView('day'); onWeekChange(getMonday(cell.dateStr)); }}
-                                        className={`self-end w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center cursor-pointer transition-colors ${
+                                        className={`self-end w-6 h-6 min-w-[var(--target-size)] min-h-[var(--target-size)] rounded-full text-[11px] font-bold flex items-center justify-center cursor-pointer transition-colors ${
                                             isTodayCell
                                                 ? 'bg-[var(--c3-teal)] text-white'
                                                 : 'text-[var(--c3-ink)] hover:bg-[var(--c3-surface-muted)]'
@@ -509,6 +563,7 @@ const UserBookingsCalendar = ({
                                         {dayList.map(booking => {
                                             const isPending = booking.status === 'pending_approval';
                                             const isInProgress = !isPending && isBookingInProgress(booking);
+                                            const isPast = !isPending && !isInProgress && isBookingPast(booking);
                                             return (
                                                 <button
                                                     key={booking.ids[0]}
@@ -519,7 +574,9 @@ const UserBookingsCalendar = ({
                                                             ? 'bg-amber-50 dark:bg-amber-950/60 border-l-amber-500 text-amber-950 dark:text-amber-100'
                                                             : isInProgress
                                                                 ? 'bg-[#E6F5F3] dark:bg-teal-950/65 border-l-[#0F766E] dark:border-l-teal-400 text-[#0F514B] dark:text-teal-100'
-                                                                : 'bg-[#EFF6FF] dark:bg-sky-950/60 border-l-blue-600 dark:border-l-sky-400 text-blue-950 dark:text-sky-100'
+                                                                : isPast
+                                                                    ? 'bg-[var(--c3-surface-muted)] border-l-slate-400 text-[var(--c3-muted)] opacity-75'
+                                                                    : 'bg-[#EFF6FF] dark:bg-sky-950/60 border-l-blue-600 dark:border-l-sky-400 text-blue-950 dark:text-sky-100'
                                                     }`}
                                                 >
                                                     <span className="font-mono">{booking.startTime}</span> {booking.tool_name}
@@ -534,15 +591,20 @@ const UserBookingsCalendar = ({
                 </div>
             ) : (
                 /* Calendar Grid Container (Week & Day views) */
-                <div ref={scrollContainerRef} tabIndex={0} role="region" aria-label="Weekly reservations grid" className="flex-1 overflow-auto custom-scroll relative select-none">
+                <div ref={scrollContainerRef} tabIndex={0} role="region" aria-label="Weekly reservations grid" className="flex-1 overflow-auto custom-scroll relative">
                     <div className={`${calendarView === 'week' ? 'min-w-[700px]' : ''} flex`}>
 
                         {/* Time Labels Column */}
                         <div className="w-[64px] shrink-0 bg-[var(--c3-surface)] sticky left-0 z-30 transition-colors">
-                            <div className="h-[50px] border-b border-[#E8EEEC] dark:border-[var(--c3-border)] bg-[var(--c3-surface)] sticky top-0 z-30 transition-colors"></div>
+                            <div
+                                title={`Lab timezone: ${LAB_TIMEZONE}`}
+                                className="h-[50px] border-b border-[#E8EEEC] dark:border-[var(--c3-border)] bg-[var(--c3-surface)] sticky top-0 z-30 flex items-center justify-center text-[9.5px] font-medium text-[var(--c3-muted)] transition-colors"
+                            >
+                                Vilnius
+                            </div>
                             <div className="relative">
                                 {HOURS.map((hour, idx) => (
-                                    <div key={hour} className="h-[52px] relative flex justify-center">
+                                    <div key={hour} className="h-[48px] relative flex justify-center">
                                         <span className={`font-mono text-[11.5px] leading-none text-[var(--c3-muted)] bg-[var(--c3-surface)] px-1 ${idx === 0 ? 'translate-y-1' : '-translate-y-1/2'}`}>
                                             {hour}
                                         </span>
@@ -591,7 +653,14 @@ const UserBookingsCalendar = ({
                                         {/* Grid Lines */}
                                         <div className="relative">
                                             {HOURS.map(hour => (
-                                                <div key={hour} className="h-[52px] border-b border-[#EFF3F1] dark:border-white/[0.06]"></div>
+                                                <button
+                                                    key={hour}
+                                                    type="button"
+                                                    onClick={() => onSlotClick?.(dateStr, hour)}
+                                                    aria-label={`Create reservation on ${dateStr} around ${hour}`}
+                                                    title={onSlotClick ? `Click to book on ${dateStr}` : undefined}
+                                                    className={`block w-full h-[48px] border-b border-[#EFF3F1] dark:border-white/[0.06] ${onSlotClick ? 'hover:bg-[var(--c3-teal-tint)]/75 transition-colors cursor-pointer' : ''}`}
+                                                />
                                             ))}
 
                                             {/* Current Time Indicator */}
@@ -610,10 +679,17 @@ const UserBookingsCalendar = ({
                                             {positionedBookings.map(booking => {
                                                 const isPending = booking.status === 'pending_approval';
                                                 const isInProgress = !isPending && isBookingInProgress(booking);
+                                                const isPast = !isPending && !isInProgress && isBookingPast(booking);
                                                 const startMins = timeToMinutes(booking.startTime);
-                                                const endMins = timeToMinutes(booking.endTime);
-                                                const durationMins = endMins - startMins;
-                                                const showBottomBadge = durationMins >= 60;
+                                                let endMins = timeToMinutes(booking.endTime);
+                                                if (endMins === 0 && startMins > 0) endMins = 1440;
+                                                const durationMins = Math.max(30, endMins - startMins);
+                                                const isCompact = durationMins <= 45;
+                                                const isNarrow = booking.width !== undefined && booking.width < 100;
+                                                const showProject = durationMins >= 60;
+                                                const showBottomBadge = durationMins >= 90;
+                                                const accentClass = TOOL_CATEGORY_ACCENTS[Math.abs(Number(booking.tool_id || 0)) % TOOL_CATEGORY_ACCENTS.length];
+                                                const statusLabel = isPending ? 'Pending Approval' : isInProgress ? 'In Progress' : isPast ? 'Completed' : 'Confirmed';
                                                 const baseStyle = getEventStyle(booking);
                                                 if (isInProgress && durationMins > 0) {
                                                     const nowMins = getVilniusCurrentMinutes(currentTime);
@@ -624,32 +700,43 @@ const UserBookingsCalendar = ({
                                                     <button
                                                         key={booking.ids[0]}
                                                         type="button"
-                                                        className={`flex flex-col justify-between items-start text-left border border-l-[3.5px] rounded-[8px] px-2.5 py-1.5 text-xs overflow-hidden transition-all hover:z-20 hover:shadow-md cursor-pointer ${
+                                                        className={`flex flex-col items-start text-left border border-l-[3.5px] rounded-[8px] text-xs overflow-hidden transition-all hover:z-20 hover:shadow-md cursor-pointer ${
+                                                            isCompact ? 'px-1.5 py-0.5' : isNarrow ? 'px-1.5 py-1' : 'px-2.5 py-1.5'
+                                                        } ${
                                                             isPending
                                                                 ? 'bg-[#FEF8E7] dark:bg-amber-950/60 border-[#F7DFAA] dark:border-amber-700/60 border-l-[#D97706] text-[var(--c3-ink)]'
                                                                 : isInProgress
                                                                     ? 'bg-[#E6F5F3] dark:bg-teal-950/65 border-[#B8DFD8] dark:border-teal-700/60 border-l-[#0F766E] dark:border-l-teal-400 text-[var(--c3-ink)]'
-                                                                    : 'bg-[#EFF6FF] dark:bg-sky-950/60 border-[#CBE0FE] dark:border-sky-800/60 border-l-[#2563EB] dark:border-l-sky-400 text-[var(--c3-ink)]'
+                                                                    : isPast
+                                                                        ? `${accentClass} text-[var(--c3-secondary)] opacity-60 saturate-50`
+                                                                        : `${accentClass} text-[var(--c3-ink)]`
                                                         }`}
                                                         style={baseStyle}
                                                         onClick={() => onBookingClick && onBookingClick(booking)}
-                                                        title={isPending ? 'Pending confirmation by Tool Responsible (tentative hold)' : 'Click to edit booking'}
+                                                        title={`${booking.tool_name}\n${booking.startTime} – ${booking.endTime} · ${booking.project || 'General'}\n${isPending ? 'Pending Approval (click to edit)' : `${statusLabel} (click to view/edit)`}`}
                                                     >
-                                                        <div className="w-full min-w-0 space-y-0.5 pointer-events-none">
-                                                            <div className="font-bold text-[12px] leading-[1.2] line-clamp-2 text-[var(--c3-ink)]">
-                                                                {booking.tool_name}
+                                                        {isCompact ? (
+                                                            <div className="w-full min-w-0 truncate font-semibold text-[11px] leading-tight pointer-events-none">
+                                                                <span>{booking.tool_name}</span>
+                                                                <span className="font-mono font-normal opacity-80 ml-1">{booking.startTime} – {booking.endTime}</span>
                                                             </div>
-                                                            <div className="text-[var(--c3-secondary)] font-mono text-[10.5px] leading-tight truncate">
-                                                                {booking.startTime} – {booking.endTime}
-                                                            </div>
-                                                            {durationMins >= 45 && (
-                                                                <div className="text-[var(--c3-secondary)] truncate text-[10.5px] leading-tight">
-                                                                    {booking.project || 'General'}
+                                                        ) : (
+                                                            <div className="w-full min-w-0 space-y-0.5 pointer-events-none">
+                                                                <div className={`font-bold text-[12px] leading-[1.2] ${durationMins <= 60 ? 'line-clamp-1' : 'line-clamp-2'}`}>
+                                                                    {booking.tool_name}
                                                                 </div>
-                                                            )}
-                                                        </div>
+                                                                <div className="text-[var(--c3-secondary)] font-mono text-[10.5px] leading-tight truncate">
+                                                                    {booking.startTime} – {booking.endTime}
+                                                                </div>
+                                                                {showProject && (
+                                                                    <div className="text-[var(--c3-secondary)] truncate text-[10.5px] leading-tight">
+                                                                        {booking.project || 'General'}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                         {showBottomBadge && (
-                                                            <div className="pt-1 flex items-center gap-1 pointer-events-none">
+                                                            <div className="pt-1.5 flex items-center gap-1 pointer-events-none">
                                                                 {isInProgress && userInitials && (
                                                                     <span className="w-[19px] h-[19px] rounded-full bg-white dark:bg-teal-950 border border-[#99F6E4] dark:border-teal-700 text-[8.5px] font-bold text-[var(--c3-teal)] flex items-center justify-center shrink-0">
                                                                         {userInitials}
@@ -660,12 +747,14 @@ const UserBookingsCalendar = ({
                                                                         ? 'bg-[#FEF3C7] dark:bg-amber-900/70 text-[#B45309] dark:text-amber-200'
                                                                         : isInProgress
                                                                             ? 'bg-white dark:bg-teal-900/80 text-[#0F766E] dark:text-teal-200 ring-1 ring-inset ring-[var(--c3-teal-border)]'
-                                                                            : 'bg-[#EFF6FF] dark:bg-sky-900/80 text-[#1D4ED8] dark:text-sky-200 ring-1 ring-inset ring-[#CBE0FE] dark:ring-sky-700/60'
+                                                                            : isPast
+                                                                                ? 'bg-[var(--c3-surface)] dark:bg-slate-800/80 text-[var(--c3-muted)] ring-1 ring-inset ring-[var(--c3-border)]'
+                                                                                : 'bg-[#EFF6FF] dark:bg-sky-900/80 text-[#1D4ED8] dark:text-sky-200 ring-1 ring-inset ring-[#CBE0FE] dark:ring-sky-700/60'
                                                                 }`}>
                                                                     <span className={`w-[5px] h-[5px] rounded-full ${
-                                                                        isPending ? 'bg-[#D97706]' : isInProgress ? 'bg-[#0D9488] animate-pulse' : 'bg-[#2563EB]'
+                                                                        isPending ? 'bg-[#D97706]' : isInProgress ? 'bg-[#0D9488] animate-pulse' : isPast ? 'bg-slate-400' : 'bg-[#2563EB]'
                                                                     }`}></span>
-                                                                    {isPending ? 'Pending Approval' : isInProgress ? 'In Progress' : 'Confirmed'}
+                                                                    {statusLabel}
                                                                 </span>
                                                             </div>
                                                         )}

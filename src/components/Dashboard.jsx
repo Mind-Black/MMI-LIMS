@@ -13,6 +13,7 @@ import {
     getVilniusNow,
     getVilniusInstant,
     getRoundedEarlyEndSlot,
+    canFinishBookingEarly,
     groupBookings,
     parseCalendarDate
 } from '../utils/bookingUtils';
@@ -365,23 +366,42 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
         }
         return recent;
     }, [myBookings, tools]);
+    const isShowingRecommended = recentTools.length === 0;
+    const quickBookTools = useMemo(() => {
+        if (recentTools.length > 0) return recentTools;
+        const licenses = profile?.licenses || {};
+        return tools
+            .filter(t => t.status === 'up' && (t.license_req === false || Boolean(licenses[String(t.id)])))
+            .slice(0, 3);
+    }, [recentTools, tools, profile?.licenses]);
     const nextBooking = useMemo(() => [...myBookings]
         .filter(b => !isBookingPast(b))
         .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))[0], [myBookings]);
 
-    // Total booked lab hours for current user in visible week
-    const thisWeekUserHours = useMemo(() => {
+    // Total booked lab hours and sessions for current user in visible week
+    const selectedWeekBookings = useMemo(() => {
         const mondayStr = formatLocalDate(currentWeekStart);
         const sundayStr = formatLocalDate(addDays(currentWeekStart, 6));
-        return myBookings
-            .filter(b => b.date >= mondayStr && b.date <= sundayStr && b.status !== 'rejected')
-            .reduce((acc, b) => {
-                const start = (b.time || '00:00').split(':').map(Number);
-                const end = (b.end_time || '00:30').split(':').map(Number);
-                const durationMins = (end[0] * 60 + end[1]) - (start[0] * 60 + start[1]);
-                return acc + (durationMins > 0 ? durationMins / 60 : 0.5);
-            }, 0);
+        return myBookings.filter(b => b.date >= mondayStr && b.date <= sundayStr && b.status !== 'rejected');
     }, [myBookings, currentWeekStart]);
+
+    const thisWeekUserHours = useMemo(() => {
+        return selectedWeekBookings.reduce((acc, b) => {
+            const start = (b.time || '00:00').split(':').map(Number);
+            const end = (b.end_time || '00:30').split(':').map(Number);
+            const startMins = start[0] * 60 + start[1];
+            let endMins = end[0] * 60 + end[1];
+            if (endMins === 0 && startMins > 0) endMins = 1440;
+            const durationMins = endMins - startMins;
+            return acc + (durationMins > 0 ? durationMins / 60 : 0.5);
+        }, 0);
+    }, [selectedWeekBookings]);
+
+    const selectedWeekSessionCount = useMemo(
+        () => groupBookings(selectedWeekBookings).length,
+        [selectedWeekBookings]
+    );
+    const isCurrentVilniusWeek = formatLocalDate(currentWeekStart) === formatLocalDate(getMonday(getVilniusNow().dateStr));
 
     const toolById = useMemo(
         () => new Map(tools.map(t => [String(t.id), t])),
@@ -1332,15 +1352,15 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
             </header>
 
             {/* Single Scroll Main Workspace */}
-            <main className="relative flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 md:p-5 lg:px-7 lg:py-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] scroll-pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-6 lg:scroll-pb-6">
+            <main className="relative flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 md:p-5 lg:px-7 lg:py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] scroll-pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-4 lg:scroll-pb-4">
                 {refreshError && <div role="alert" className="mb-4 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-sm">
                     Booking data may be out of date: {refreshError} <button type="button" onClick={() => fetchData(true, true)} className="underline ml-2 font-semibold cursor-pointer">Retry</button>
                 </div>}
                 {/* TAB: DASHBOARD */}
                 {activeTab === 'dashboard' && (
-                    <div className="space-y-4">
+                    <div className="space-y-4 xl:space-y-0 xl:h-full [@media(max-height:780px)]:xl:h-auto xl:flex xl:flex-col xl:gap-3.5">
                         {/* Desktop Compact Horizontal Overview & Action Strip */}
-                        <section aria-label="Dashboard summary" className="hidden lg:flex card min-h-[68px] px-[22px] py-3 rounded-[12px] items-center justify-between gap-4">
+                        <section aria-label="Dashboard summary" className="hidden lg:flex shrink-0 card min-h-[68px] px-[22px] py-3 rounded-[12px] items-center justify-between gap-4">
                             <div className="flex items-center min-w-0 divide-x divide-[var(--c3-divider)]">
                                 {/* Segment 1: Active Session / Next Reservation */}
                                 <div className="pr-6 min-w-0">
@@ -1350,13 +1370,20 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                     <div className="mt-1 flex items-center gap-2 min-w-0 flex-wrap">
                                         {heroSession ? (
                                             <>
-                                                <span className="font-semibold text-[13px] text-[var(--c3-ink)] truncate max-w-[220px]">
-                                                    {heroSession.tool_name}
-                                                </span>
-                                                <span className="text-xs text-[var(--c3-secondary)]">·</span>
-                                                <time className="text-[11.5px] font-mono text-[var(--c3-secondary)] whitespace-nowrap">
-                                                    {formatShortDate(heroSession.date)}, {(heroSession.startTime || heroSession.time || '').slice(0, 5)}–{(heroSession.endTime || heroSession.end_time || '').slice(0, 5)}
-                                                </time>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleBookingClick(heroSession)}
+                                                    title={`${heroSession.tool_name} · Click to view or edit reservation`}
+                                                    className="inline-flex items-center gap-2 min-w-0 text-left hover:text-[var(--c3-teal)] transition-colors cursor-pointer group"
+                                                >
+                                                    <span className="font-semibold text-[13px] text-[var(--c3-ink)] group-hover:text-[var(--c3-teal)] truncate max-w-[220px]">
+                                                        {heroSession.tool_name}
+                                                    </span>
+                                                    <span className="text-xs text-[var(--c3-secondary)]">·</span>
+                                                    <time className="text-[11.5px] font-mono text-[var(--c3-secondary)] whitespace-nowrap">
+                                                        {formatShortDate(heroSession.date)}, {(heroSession.startTime || heroSession.time || '').slice(0, 5)}–{(heroSession.endTime || heroSession.end_time || '').slice(0, 5)}
+                                                    </time>
+                                                </button>
                                                 {activeSession ? (
                                                     <>
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] whitespace-nowrap">
@@ -1367,6 +1394,16 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                             <span className="font-mono text-[11px] font-semibold text-[var(--c3-teal-dark)] dark:text-[var(--c3-teal)] whitespace-nowrap">
                                                                 {activeSessionRemaining}
                                                             </span>
+                                                        )}
+                                                        {canFinishBookingEarly(activeSession) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => initiateFinishEarly(activeSession)}
+                                                                aria-label="Finish active session early"
+                                                                className="btn-teal-soft h-6 px-2 rounded-md text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                                                            >
+                                                                End Early
+                                                            </button>
                                                         )}
                                                     </>
                                                 ) : heroSession.status === 'pending_approval' ? (
@@ -1387,12 +1424,14 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                     </div>
                                 </div>
 
-                                {/* Segment 2: This Week */}
+                                {/* Segment 2: This Week / Selected Week */}
                                 <div className="px-[22px] shrink-0">
-                                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] leading-none text-[var(--c3-muted)]">This Week</div>
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] leading-none text-[var(--c3-muted)]">
+                                        {isCurrentVilniusWeek ? 'This Week' : 'Selected Week'}
+                                    </div>
                                     <div className="mt-1 flex items-baseline gap-1.5 text-xs text-[var(--c3-secondary)]">
                                         <strong className="text-[13px] font-semibold text-[var(--c3-ink)]">{thisWeekUserHours.toFixed(1)} hours</strong>
-                                        <span>· {upcomingSessionsCount} {upcomingSessionsCount === 1 ? 'session' : 'sessions'}</span>
+                                        <span>· {selectedWeekSessionCount} {selectedWeekSessionCount === 1 ? 'session' : 'sessions'}</span>
                                     </div>
                                 </div>
 
@@ -1400,12 +1439,27 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                 <div className="pl-[22px] shrink-0">
                                     <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] leading-none text-[var(--c3-muted)]">Lab Status</div>
                                     <div className="mt-1 flex items-center gap-2 text-xs">
-                                        <span className="inline-flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleNavigation('tools')}
+                                            title={downTools.length > 0 ? `${downTools.length} in maintenance: ${downTools.map(t => t.name).join(', ')}` : 'All equipment operational'}
+                                            className="inline-flex items-center gap-1.5 hover:text-[var(--c3-teal)] transition-colors cursor-pointer"
+                                        >
                                             <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] dark:bg-emerald-400"></span>
-                                            <strong className="text-[13px] font-semibold text-[var(--c3-ink)]">
+                                            <strong className="text-[13px] font-semibold text-[var(--c3-ink)] hover:text-[var(--c3-teal)]">
                                                 {operationalToolsCount} / {tools.length} Operational
                                             </strong>
-                                        </span>
+                                        </button>
+                                        {downTools.length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleNavigation('tools')}
+                                                title={downTools.map(t => t.name).join(', ')}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hover:opacity-90 cursor-pointer"
+                                            >
+                                                {downTools.length} Maintenance
+                                            </button>
+                                        )}
                                         {totalPendingActions > 0 && (
                                             <button
                                                 type="button"
@@ -1422,17 +1476,8 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                             <div className="flex items-center gap-2.5 shrink-0">
                                 <button
                                     type="button"
-                                    onClick={handleOpenCalendarModal}
-                                    className="btn h-9 rounded-[8px] px-3 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] text-[var(--c3-ink)] hover:bg-[var(--c3-teal-tint)] flex items-center gap-1.5 text-xs font-medium cursor-pointer"
-                                    title="Subscribe to calendar feed (ICS)"
-                                >
-                                    <Icon className="fas fa-calendar-plus text-[var(--c3-teal)]" />
-                                    <span>Sync Calendar (ICS)</span>
-                                </button>
-                                <button
-                                    type="button"
                                     onClick={() => handleNavigation('tools')}
-                                    className="btn btn-primary h-9 rounded-[8px] px-3 flex items-center gap-1.5 text-xs cursor-pointer"
+                                    className="btn btn-primary h-9 rounded-[8px] px-3.5 flex items-center gap-1.5 text-xs cursor-pointer"
                                 >
                                     <Icon className="fas fa-plus text-xs" />
                                     <span>Browse & Book</span>
@@ -1472,13 +1517,11 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                         </section>
 
                         {/* Main Workspace: Wide Weekly Calendar + Right Docked Inspector */}
-                        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_410px] gap-[18px] xl:h-[calc(100dvh-172px)] xl:min-h-[610px] items-stretch">
+                        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_368px] gap-[18px] xl:flex-1 xl:min-h-0 [@media(max-height:780px)]:xl:flex-none items-stretch">
                             {/* Left Column: Weekly Reservation Calendar */}
-                            <div className="min-w-0 h-full">
+                            <div className="min-w-0 xl:h-full xl:min-h-0 [@media(max-height:780px)]:xl:h-[640px]">
                                 <UserBookingsCalendar
                                     bookings={myBookings}
-                                    allBookings={allCalendarBookings}
-                                    onUpdate={handleUpdateBooking}
                                     currentWeekStart={currentWeekStart}
                                     onWeekChange={setCurrentWeekStart}
                                     onBookingClick={handleBookingClick}
@@ -1487,16 +1530,28 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                     lastUpdated={lastUpdated}
                                     onOpenCalendarSync={handleOpenCalendarModal}
                                     userInitials={userInitials}
+                                    historyStart={historyStart}
+                                    onLoadOlderHistory={() => { setHistoryStart(formatLocalDate(addDays(historyStart, -90))); setHistoryLimit(n => n + 200); }}
+                                    onSlotClick={(dateStr) => {
+                                        setInitialDate(dateStr);
+                                        const preferredTool = recentTools.find(t => t.status === 'up') || tools.find(t => t.status === 'up');
+                                        if (preferredTool) {
+                                            setSelectedTool(preferredTool);
+                                            setTargetBooking(null);
+                                        } else {
+                                            handleNavigation('tools');
+                                        }
+                                    }}
                                 />
                             </div>
 
                             {/* Right Docked Inspector Panel */}
-                            <div className="flex flex-col gap-4 min-w-0 h-full">
+                            <div className="flex flex-col gap-3.5 min-w-0 xl:h-full xl:min-h-0 [@media(max-height:780px)]:xl:h-auto">
                                 {/* Quick Book · Recent Tools */}
-                                <section className="card rounded-[14px] px-[18px] py-4 shrink-0 overflow-hidden">
-                                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <section className="card rounded-[14px] px-4 py-3.5 shrink-0 overflow-hidden">
+                                    <div className="flex items-center justify-between gap-2 px-1 mb-1">
                                         <h3 className="font-semibold text-[15px] tracking-[-0.01em] text-[var(--c3-ink)]">
-                                            Quick Book · Recent Tools
+                                            {isShowingRecommended ? 'Quick Book · Recommended' : 'Quick Book · Recent Tools'}
                                         </h3>
                                         <button
                                             type="button"
@@ -1506,23 +1561,29 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                             Catalog
                                         </button>
                                     </div>
-                                    {recentTools.length > 0 ? (
+                                    {quickBookTools.length > 0 ? (
                                         <div className="divide-y divide-[#EFF3F1] dark:divide-white/[0.07]">
-                                            {recentTools.map(tool => {
+                                            {quickBookTools.map(tool => {
                                                 const isDown = tool.status !== 'up';
                                                 const isInUse = !isDown && inUseToolIds.has(String(tool.id));
                                                 return (
                                                     <button
                                                         type="button"
                                                         key={tool.id}
-                                                        onClick={() => setSelectedTool(tool)}
-                                                        className="w-full py-2.5 min-h-[54px] hover:bg-[var(--c3-teal-tint)] -mx-2 px-2 rounded-lg transition cursor-pointer flex items-center justify-between gap-2.5 group text-left"
+                                                        disabled={isDown}
+                                                        onClick={() => !isDown && setSelectedTool(tool)}
+                                                        title={isDown ? `${tool.name} is currently in maintenance` : `Book ${tool.name}`}
+                                                        className={`w-full py-2 min-h-[46px] px-2 rounded-lg transition flex items-center justify-between gap-2.5 text-left ${
+                                                            isDown
+                                                                ? 'opacity-70 cursor-not-allowed'
+                                                                : 'hover:bg-[var(--c3-teal-tint)] cursor-pointer group'
+                                                        }`}
                                                     >
                                                         <div className="min-w-0 flex-1">
-                                                            <div className="font-semibold text-[13.5px] text-[var(--c3-ink)] group-hover:text-[var(--c3-teal)] transition-colors truncate">
+                                                            <div className="font-semibold text-[13px] text-[var(--c3-ink)] group-hover:text-[var(--c3-teal)] transition-colors truncate">
                                                                 {tool.name}
                                                             </div>
-                                                            <div className="text-[11.5px] text-[var(--c3-muted)] truncate">
+                                                            <div className="text-[11px] text-[var(--c3-muted)] truncate">
                                                                 {tool.category}{tool.location ? ` · ${tool.location}` : ''}
                                                             </div>
                                                         </div>
@@ -1536,8 +1597,12 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                             <span className={`w-1.5 h-1.5 rounded-full ${isDown ? 'bg-red-500' : isInUse ? 'bg-[#D97706]' : 'bg-[#16A34A]'}`}></span>
                                                             {isDown ? 'Maintenance' : isInUse ? 'In Use' : 'Available'}
                                                         </span>
-                                                        <span className="h-[30px] w-[30px] shrink-0 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] rounded-[7px] flex items-center justify-center text-[var(--c3-teal)] group-hover:bg-[var(--c3-teal)] group-hover:text-white group-hover:border-[var(--c3-teal)] transition-colors">
-                                                            <Icon className="fas fa-plus text-xs" />
+                                                        <span className={`h-[30px] w-[30px] shrink-0 rounded-[7px] flex items-center justify-center border transition-colors ${
+                                                            isDown
+                                                                ? 'bg-[var(--c3-surface-muted)] border-[var(--c3-border)] text-[var(--c3-muted)]'
+                                                                : 'bg-[var(--c3-surface)] border-[var(--c3-button-border)] text-[var(--c3-teal)] group-hover:bg-[var(--c3-teal)] group-hover:text-white group-hover:border-[var(--c3-teal)]'
+                                                        }`}>
+                                                            <Icon className={`fas ${isDown ? 'fa-ban' : 'fa-plus'} text-xs`} />
                                                         </span>
                                                     </button>
                                                 );
@@ -1554,47 +1619,67 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                 </section>
 
                                 {/* Unified Tabbed Reservations Inspector: Upcoming (N) | Past */}
-                                <section className="card rounded-[14px] p-0 flex flex-col overflow-hidden xl:flex-1 xl:min-h-0">
-                                    <div role="tablist" aria-label="Reservations" className="h-[46px] shrink-0 grid grid-cols-2 border-b border-[var(--c3-border)] px-4">
+                                <section className="card rounded-[14px] p-0 flex flex-col overflow-hidden xl:flex-1 xl:min-h-0 [@media(max-height:780px)]:xl:flex-none [@media(max-height:780px)]:xl:min-h-[340px]">
+                                    <div
+                                        role="tablist"
+                                        aria-label="Reservations"
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                                                e.preventDefault();
+                                                setReservationsTab(prev => prev === 'upcoming' ? 'past' : 'upcoming');
+                                            }
+                                        }}
+                                        className="h-[44px] shrink-0 grid grid-cols-2 border-b border-[var(--c3-border)] px-4"
+                                    >
                                         <button
+                                            id="tab-upcoming"
                                             type="button"
                                             role="tab"
                                             aria-selected={reservationsTab === 'upcoming'}
+                                            aria-controls="panel-reservations"
                                             onClick={() => setReservationsTab('upcoming')}
                                             className={`text-[13px] font-semibold transition-colors cursor-pointer ${reservationsTab === 'upcoming' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] font-medium hover:text-[var(--c3-ink)]'}`}
                                         >
                                             Upcoming ({upcomingSessionsCount})
                                         </button>
                                         <button
+                                            id="tab-past"
                                             type="button"
                                             role="tab"
                                             aria-selected={reservationsTab === 'past'}
+                                            aria-controls="panel-reservations"
                                             onClick={() => setReservationsTab('past')}
                                             className={`text-[13px] font-semibold transition-colors cursor-pointer ${reservationsTab === 'past' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] font-medium hover:text-[var(--c3-ink)]'}`}
                                         >
                                             Past ({pastSessionsCount})
                                         </button>
                                     </div>
-                                    <div className="p-3.5 sm:p-4 flex-1 min-h-0 xl:overflow-y-auto custom-scroll">
+                                    <div
+                                        id="panel-reservations"
+                                        role="tabpanel"
+                                        aria-labelledby={reservationsTab === 'upcoming' ? 'tab-upcoming' : 'tab-past'}
+                                        className="p-3.5 flex-1 min-h-0 xl:overflow-y-auto custom-scroll"
+                                    >
                                         {reservationsTab === 'upcoming' ? (
                                             <BookingList
                                                 bookings={upcomingBookings}
-                                                allBookings={allCalendarBookings}
                                                 toolMap={toolById}
                                                 defaultSort="soonest"
                                                 onCancel={initiateCancel}
-                                                onUpdate={handleUpdateBooking}
                                                 onEdit={handleBookingClick}
                                                 onFinishEarly={initiateFinishEarly}
+                                                onSelectBooking={(booking) => {
+                                                    if (booking?.date) {
+                                                        setCurrentWeekStart(getMonday(booking.date));
+                                                    }
+                                                }}
                                             />
                                         ) : (
                                             <>
                                                 <BookingList
                                                     bookings={pastBookings}
-                                                    allBookings={allCalendarBookings}
                                                     toolMap={toolById}
                                                     onCancel={initiateCancel}
-                                                    onUpdate={handleUpdateBooking}
                                                     onEdit={handleBookingClick}
                                                     readOnly={true}
                                                     showSort={true}
@@ -1612,25 +1697,6 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                         )}
                                     </div>
                                 </section>
-
-                                {/* Compact Lab Maintenance Notice */}
-                                {downTools.length > 0 && (
-                                    <div className="card px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-                                            <span className="text-[var(--c3-secondary)] truncate">
-                                                <strong className="text-[var(--c3-ink)]">{downTools.length} in maintenance</strong> · {downTools.map(t => t.name).join(', ')}
-                                            </span>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleNavigation('tools')}
-                                            className="text-[11px] font-semibold text-[var(--c3-teal)] hover:underline shrink-0 cursor-pointer"
-                                        >
-                                            Details
-                                        </button>
-                                    </div>
-                                )}
                             </div>
                         </div>
                     </div>
