@@ -1498,7 +1498,7 @@ const BookingModal = ({
                                                     : isBookedByOthers
                                                         ? 'bg-gray-100 dark:bg-gray-700/70 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-600 cursor-not-allowed'
                                                         : isPast
-                                                            ? 'bg-gray-50 dark:bg-[#111827]/60 text-gray-400 dark:text-gray-500 border-gray-100 dark:border-white/10/50 cursor-not-allowed'
+                                                            ? 'bg-gray-50 dark:bg-[#111827]/60 text-gray-400 dark:text-gray-500 border-gray-100 dark:border-white/10 cursor-not-allowed'
                                                             : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 cursor-pointer';
                                         return (
                                             <button
@@ -1628,7 +1628,7 @@ const BookingModal = ({
                                         <div
                                             key={idx}
                                             style={{ height: `${PIXELS_PER_30_MINS}px` }}
-                                            className="border-b dark:border-white/10/50 text-[10px] text-gray-400 text-right pr-1.5 pt-0.5 font-mono"
+                                            className="border-b dark:border-white/10 text-[10px] text-gray-400 text-right pr-1.5 pt-0.5 font-mono"
                                         >
                                             {time.endsWith(':00') ? time : ''}
                                         </div>
@@ -1683,7 +1683,7 @@ const BookingModal = ({
                                                                 onTouchEnd={handleGridTouchEnd}
                                                                 onTouchCancel={handleGridTouchEnd}
                                                                 style={{ height: `${PIXELS_PER_30_MINS}px` }}
-                                                                className={`transition-colors cursor-pointer relative border-b dark:border-white/10/50 ${
+                                                                className={`transition-colors cursor-pointer relative border-b dark:border-white/10 ${
                                                                     time.endsWith(':00') ? 'border-b-gray-200 dark:border-b-gray-700' : 'border-b-gray-100 dark:border-b-gray-800/40'
                                                                 } ${
                                                                     isBooked ? 'bg-stripes-gray cursor-not-allowed opacity-40' : ''

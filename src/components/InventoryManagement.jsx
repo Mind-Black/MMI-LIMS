@@ -1583,26 +1583,30 @@ const InventoryManagement = ({ user, profile }) => {
     const defaultModalCategory = activeCategory !== 'all' ? activeCategory : 'common_chemicals';
 
     return (
-        <div className="space-y-4 sm:space-y-5 min-w-0">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                    <h2 className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                        <Icon className="fas fa-flask text-teal-700 dark:text-teal-400 shrink-0" />
-                        <span>Lab Inventory</span>
-                    </h2>
-                    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                        Chemicals, cleanroom consumables, wafers, container custody & lot tracking.
-                    </p>
+        <div className="space-y-4 min-w-0">
+            {/* Page Header */}
+            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center shrink-0">
+                        <Icon className="fas fa-flask text-base" />
+                    </div>
+                    <div className="min-w-0">
+                        <h2 className="text-lg sm:text-xl font-bold text-[var(--c3-ink)] tracking-tight">
+                            Lab Inventory
+                        </h2>
+                        <p className="text-xs text-[var(--c3-secondary)] mt-0.5">
+                            Chemicals, cleanroom consumables, wafers, container custody &amp; lot tracking.
+                        </p>
+                    </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                         type="button"
                         onClick={() => loadInventoryData(true)}
                         disabled={refreshing}
                         aria-label="Refresh inventory"
-                        className="btn btn-sm btn-secondary inline-flex items-center gap-1.5"
+                        className="btn btn-sm btn-secondary inline-flex items-center gap-1.5 text-xs"
                     >
                         <Icon className={`fas fa-sync-alt text-xs ${refreshing ? 'fa-spin' : ''}`} />
                         <span>Refresh</span>
@@ -1612,7 +1616,7 @@ const InventoryManagement = ({ user, profile }) => {
                         type="button"
                         onClick={handleExportCatalogCsv}
                         disabled={items.length === 0}
-                        className="btn btn-sm btn-outline-primary inline-flex items-center gap-1.5"
+                        className="btn btn-sm btn-outline-primary inline-flex items-center gap-1.5 text-xs"
                     >
                         <Icon className="fas fa-file-export text-xs" />
                         <span>Export CSV</span>
@@ -1623,7 +1627,7 @@ const InventoryManagement = ({ user, profile }) => {
                             <button
                                 type="button"
                                 onClick={() => setCsvModalOpen(true)}
-                                className="btn btn-sm btn-secondary inline-flex items-center gap-1.5"
+                                className="btn btn-sm btn-secondary inline-flex items-center gap-1.5 text-xs"
                             >
                                 <Icon className="fas fa-file-csv text-xs" />
                                 <span>Import / Export CSV</span>
@@ -1631,7 +1635,7 @@ const InventoryManagement = ({ user, profile }) => {
                             <button
                                 type="button"
                                 onClick={() => setItemModal({ isOpen: true, item: null })}
-                                className="btn btn-sm btn-primary inline-flex items-center gap-1.5"
+                                className="btn btn-sm btn-primary inline-flex items-center gap-1.5 text-xs"
                             >
                                 <Icon className="fas fa-plus text-xs" />
                                 <span>Add Item</span>
@@ -1639,10 +1643,10 @@ const InventoryManagement = ({ user, profile }) => {
                         </>
                     )}
                 </div>
-            </div>
+            </header>
 
             {error && (
-                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300 flex items-center justify-between gap-3">
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                         <Icon className="fas fa-exclamation-circle shrink-0" />
                         <span>{error}</span>
@@ -1657,26 +1661,26 @@ const InventoryManagement = ({ user, profile }) => {
                 </div>
             )}
 
-            {/* 4 Major Category Tabs + All */}
+            {/* 4 Major Category Tabs + All (Concept 3 Unified Segmented Bar) */}
             <div
                 role="tablist"
                 aria-label="Inventory major categories"
-                className="flex flex-wrap gap-2"
+                className="card p-1.5 flex flex-wrap gap-1.5"
             >
                 <button
                     type="button"
                     role="tab"
                     aria-selected={activeCategory === 'all'}
                     onClick={() => handleCategoryChange('all')}
-                    className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] ${
+                    className={`px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold transition inline-flex items-center gap-2 min-h-[40px] sm:min-h-[34px] cursor-pointer ${
                         activeCategory === 'all'
-                            ? 'bg-[#0F766E] dark:bg-teal-600 text-white border-teal-700 shadow-xs'
-                            : 'bg-white dark:bg-[#111827] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-[#161F33]'
+                            ? 'bg-[var(--c3-teal)] text-white shadow-2xs'
+                            : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] hover:text-[var(--c3-ink)]'
                     }`}
                 >
                     <Icon className="fas fa-layer-group text-xs" />
                     <span>All</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] ${activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums ${activeCategory === 'all' ? 'bg-white/20 text-white' : 'bg-[var(--c3-surface-muted)] text-[var(--c3-muted)]'}`}>
                         {categoryCounts.all}
                     </span>
                 </button>
@@ -1690,15 +1694,15 @@ const InventoryManagement = ({ user, profile }) => {
                             role="tab"
                             aria-selected={selected}
                             onClick={() => handleCategoryChange(cat.id)}
-                            className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold border transition inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] ${
+                            className={`px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold transition inline-flex items-center gap-2 min-h-[40px] sm:min-h-[34px] cursor-pointer ${
                                 selected
-                                    ? 'bg-[#0F766E] dark:bg-teal-600 text-white border-teal-700 shadow-xs'
-                                    : 'bg-white dark:bg-[#111827] text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-[#161F33]'
+                                    ? 'bg-[var(--c3-teal)] text-white shadow-2xs'
+                                    : 'text-[var(--c3-secondary)] hover:bg-[var(--c3-teal-tint)] hover:text-[var(--c3-ink)]'
                             }`}
                         >
                             <Icon className={`fas ${cat.icon} text-xs`} />
                             <span>{cat.label}</span>
-                            <span className={`px-1.5 py-0.5 rounded-full text-[11px] ${selected ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}>
+                            <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono tabular-nums ${selected ? 'bg-white/20 text-white' : 'bg-[var(--c3-surface-muted)] text-[var(--c3-muted)]'}`}>
                                 {categoryCounts[cat.id] || 0}
                             </span>
                         </button>
@@ -1706,23 +1710,23 @@ const InventoryManagement = ({ user, profile }) => {
                 })}
             </div>
 
-            {/* Clickable KPI / Alert Filter Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {/* Unified Concept 3 Clickable KPI Strip */}
+            <div className="card grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[var(--c3-divider)] overflow-hidden">
                 <button
                     type="button"
                     onClick={() => handleKpiToggle('low_stock')}
                     aria-pressed={activeView === 'catalog' && kpiFilter === 'low_stock'}
-                    className={`card p-3 text-left transition hover:shadow-md ${
+                    className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                         activeView === 'catalog' && kpiFilter === 'low_stock'
-                            ? 'ring-2 ring-amber-500 bg-amber-50/50 dark:bg-amber-900/20'
-                            : ''
+                            ? 'bg-amber-50/70 dark:bg-amber-950/30 shadow-[inset_0_-2px_0_#f59e0b]'
+                            : 'hover:bg-[var(--c3-surface-muted)]/50'
                     }`}
                 >
-                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)] flex items-center justify-between gap-1">
                         <span>Low Stock</span>
-                        <Icon className="fas fa-exclamation-triangle text-amber-500" />
+                        <Icon className="fas fa-exclamation-triangle text-amber-500 text-xs" />
                     </div>
-                    <div className="text-lg font-bold text-gray-900 dark:text-gray-100 mt-1">
+                    <div className="text-lg font-bold text-[var(--c3-ink)] font-mono tabular-nums mt-0.5">
                         {kpiMetrics.lowStockCount}
                     </div>
                 </button>
@@ -1731,17 +1735,17 @@ const InventoryManagement = ({ user, profile }) => {
                     type="button"
                     onClick={() => handleKpiToggle('out_of_stock')}
                     aria-pressed={activeView === 'catalog' && kpiFilter === 'out_of_stock'}
-                    className={`card p-3 text-left transition hover:shadow-md ${
+                    className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                         activeView === 'catalog' && kpiFilter === 'out_of_stock'
-                            ? 'ring-2 ring-red-500 bg-red-50/50 dark:bg-red-900/20'
-                            : ''
+                            ? 'bg-red-50/70 dark:bg-red-950/30 shadow-[inset_0_-2px_0_#ef4444]'
+                            : 'hover:bg-[var(--c3-surface-muted)]/50'
                     }`}
                 >
-                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)] flex items-center justify-between gap-1">
                         <span>Out of Stock</span>
-                        <Icon className="fas fa-times-circle text-red-500" />
+                        <Icon className="fas fa-times-circle text-red-500 text-xs" />
                     </div>
-                    <div className="text-lg font-bold text-gray-900 dark:text-gray-100 mt-1">
+                    <div className="text-lg font-bold text-[var(--c3-ink)] font-mono tabular-nums mt-0.5">
                         {kpiMetrics.outOfStockCount}
                     </div>
                 </button>
@@ -1750,17 +1754,17 @@ const InventoryManagement = ({ user, profile }) => {
                     type="button"
                     onClick={() => handleKpiToggle('expiring')}
                     aria-pressed={activeView === 'catalog' && kpiFilter === 'expiring'}
-                    className={`card p-3 text-left transition hover:shadow-md ${
+                    className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                         activeView === 'catalog' && kpiFilter === 'expiring'
-                            ? 'ring-2 ring-orange-500 bg-orange-50/50 dark:bg-orange-900/20'
-                            : ''
+                            ? 'bg-orange-50/70 dark:bg-orange-950/30 shadow-[inset_0_-2px_0_#f97316]'
+                            : 'hover:bg-[var(--c3-surface-muted)]/50'
                     }`}
                 >
-                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)] flex items-center justify-between gap-1">
                         <span>Expiring / Expired</span>
-                        <Icon className="fas fa-clock text-orange-500" />
+                        <Icon className="fas fa-clock text-orange-500 text-xs" />
                     </div>
-                    <div className="text-lg font-bold text-gray-900 dark:text-gray-100 mt-1">
+                    <div className="text-lg font-bold text-[var(--c3-ink)] font-mono tabular-nums mt-0.5">
                         {kpiMetrics.expiringCount}
                     </div>
                 </button>
@@ -1772,20 +1776,20 @@ const InventoryManagement = ({ user, profile }) => {
                         setActiveView('checkouts');
                     }}
                     aria-pressed={activeView === 'checkouts' && !myCheckoutsOnly}
-                    className={`card p-3 text-left transition hover:shadow-md ${
+                    className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                         activeView === 'checkouts' && !myCheckoutsOnly
-                            ? 'ring-2 ring-teal-500 bg-teal-50/50 dark:bg-teal-900/20'
-                            : ''
+                            ? 'bg-[var(--c3-teal-tint)] shadow-[inset_0_-2px_0_var(--c3-teal)]'
+                            : 'hover:bg-[var(--c3-surface-muted)]/50'
                     }`}
                 >
-                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)] flex items-center justify-between gap-1">
                         <span>Active Checkouts</span>
-                        <Icon className="fas fa-arrow-right text-teal-600" />
+                        <Icon className="fas fa-arrow-right text-[var(--c3-teal)] text-xs" />
                     </div>
-                    <div className="text-lg font-bold text-gray-900 dark:text-gray-100 mt-1 flex items-center gap-2 flex-wrap">
+                    <div className="text-lg font-bold text-[var(--c3-ink)] font-mono tabular-nums mt-0.5 flex items-center gap-2 flex-wrap">
                         <span>{kpiMetrics.activeCheckoutCount}</span>
                         {kpiMetrics.overdueCount > 0 && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-600 text-white">
+                            <span className="font-sans text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-600 text-white">
                                 {kpiMetrics.overdueCount} Overdue
                             </span>
                         )}
@@ -1799,17 +1803,17 @@ const InventoryManagement = ({ user, profile }) => {
                         setActiveView('checkouts');
                     }}
                     aria-pressed={activeView === 'checkouts' && myCheckoutsOnly}
-                    className={`card p-3 text-left transition hover:shadow-md ${
+                    className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                         activeView === 'checkouts' && myCheckoutsOnly
-                            ? 'ring-2 ring-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20'
-                            : ''
+                            ? 'bg-[var(--c3-teal-tint)] shadow-[inset_0_-2px_0_var(--c3-teal)]'
+                            : 'hover:bg-[var(--c3-surface-muted)]/50'
                     }`}
                 >
-                    <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)] flex items-center justify-between gap-1">
                         <span>My Checked-Out Items</span>
-                        <Icon className="fas fa-user-check text-indigo-500" />
+                        <Icon className="fas fa-user-check text-[var(--c3-teal)] text-xs" />
                     </div>
-                    <div className="text-lg font-bold text-gray-900 dark:text-gray-100 mt-1">
+                    <div className="text-lg font-bold text-[var(--c3-ink)] font-mono tabular-nums mt-0.5">
                         {kpiMetrics.myCheckoutCount}
                     </div>
                 </button>
@@ -1819,31 +1823,33 @@ const InventoryManagement = ({ user, profile }) => {
                         type="button"
                         onClick={() => setActiveView('requests')}
                         aria-pressed={activeView === 'requests'}
-                        className={`card p-3 text-left transition hover:shadow-md ${
+                        className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                             activeView === 'requests'
-                                ? 'ring-2 ring-purple-500 bg-purple-50/50 dark:bg-purple-900/20'
-                                : ''
+                                ? 'bg-purple-50/70 dark:bg-purple-950/30 shadow-[inset_0_-2px_0_#a855f7]'
+                                : 'hover:bg-[var(--c3-surface-muted)]/50'
                         }`}
                     >
-                        <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)] flex items-center justify-between gap-1">
                             <span>Pending Requests</span>
-                            <Icon className="fas fa-bell text-purple-500" />
+                            <Icon className="fas fa-bell text-purple-500 text-xs" />
                         </div>
-                        <div className="text-lg font-bold text-gray-900 dark:text-gray-100 mt-1">
+                        <div className="text-lg font-bold text-[var(--c3-ink)] font-mono tabular-nums mt-0.5">
                             {kpiMetrics.pendingRequestCount}
                         </div>
                     </button>
                 )}
             </div>
 
-            {/* View Switcher */}
-            <div className="flex flex-wrap items-center gap-1.5 border-b dark:border-white/10 pb-2">
+            {/* Concept 3 Underline View Switcher */}
+            <div className="flex flex-wrap items-center gap-5 border-b border-[var(--c3-border)] px-1">
                 <button
                     type="button"
                     onClick={() => setActiveView('catalog')}
                     aria-pressed={activeView === 'catalog'}
-                    className={`btn btn-sm inline-flex items-center gap-1.5 ${
-                        activeView === 'catalog' ? 'btn-primary' : 'btn-ghost'
+                    className={`py-2.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        activeView === 'catalog'
+                            ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]'
+                            : 'text-[var(--c3-secondary)] hover:text-[var(--c3-ink)]'
                     }`}
                 >
                     <Icon className="fas fa-boxes text-xs" />
@@ -1857,13 +1863,15 @@ const InventoryManagement = ({ user, profile }) => {
                         setActiveView('checkouts');
                     }}
                     aria-pressed={activeView === 'checkouts'}
-                    className={`btn btn-sm inline-flex items-center gap-1.5 ${
-                        activeView === 'checkouts' ? 'btn-primary' : 'btn-ghost'
+                    className={`py-2.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        activeView === 'checkouts'
+                            ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]'
+                            : 'text-[var(--c3-secondary)] hover:text-[var(--c3-ink)]'
                     }`}
                 >
                     <Icon className="fas fa-user text-xs" />
                     <span>Active Checkouts</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] ${activeView === 'checkouts' ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono ${activeView === 'checkouts' ? 'bg-[var(--c3-teal-soft)] text-[var(--c3-teal)]' : 'bg-[var(--c3-surface-muted)] text-[var(--c3-secondary)]'}`}>
                         {allCheckouts.length}
                     </span>
                 </button>
@@ -1872,8 +1880,10 @@ const InventoryManagement = ({ user, profile }) => {
                     type="button"
                     onClick={() => setActiveView('ledger')}
                     aria-pressed={activeView === 'ledger'}
-                    className={`btn btn-sm inline-flex items-center gap-1.5 ${
-                        activeView === 'ledger' ? 'btn-primary' : 'btn-ghost'
+                    className={`py-2.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        activeView === 'ledger'
+                            ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]'
+                            : 'text-[var(--c3-secondary)] hover:text-[var(--c3-ink)]'
                     }`}
                 >
                     <Icon className="fas fa-history text-xs" />
@@ -1884,14 +1894,16 @@ const InventoryManagement = ({ user, profile }) => {
                     type="button"
                     onClick={() => setActiveView('requests')}
                     aria-pressed={activeView === 'requests'}
-                    className={`btn btn-sm inline-flex items-center gap-1.5 ${
-                        activeView === 'requests' ? 'btn-primary' : 'btn-ghost'
+                    className={`py-2.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        activeView === 'requests'
+                            ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]'
+                            : 'text-[var(--c3-secondary)] hover:text-[var(--c3-ink)]'
                     }`}
                 >
                     <Icon className="fas fa-clipboard-list text-xs" />
                     <span>Requests</span>
                     {kpiMetrics.pendingRequestCount > 0 && (
-                        <span className={`px-1.5 py-0.5 rounded-full text-[11px] ${activeView === 'requests' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'}`}>
+                        <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                             {kpiMetrics.pendingRequestCount}
                         </span>
                     )}
@@ -2030,7 +2042,7 @@ const InventoryManagement = ({ user, profile }) => {
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left border-collapse text-sm">
                                         <thead>
-                                            <tr className="bg-gray-50 dark:bg-[#0B1120]/60 border-b dark:border-white/10 text-xs uppercase text-gray-500 dark:text-gray-400">
+                                            <tr className="bg-[var(--c3-surface-muted)]/70 border-b border-[var(--c3-border)] text-[11px] uppercase tracking-wider text-[var(--c3-muted)]">
                                                 <th className="py-3 px-4 font-semibold">Item & Specifications</th>
                                                 <th className="py-3 px-4 font-semibold">Storage & Custody</th>
                                                 <th className="py-3 px-4 font-semibold">Stock & Expiry</th>
@@ -2038,7 +2050,7 @@ const InventoryManagement = ({ user, profile }) => {
                                                 <th className="py-3 px-4 font-semibold text-right">Actions</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y dark:divide-white/10">
+                                        <tbody className="divide-y divide-[var(--c3-border)]">
                                             {filteredItems.map((item) => {
                                                 const summary = summariesById.get(item.id) || computeItemStockSummary(item, item.lots);
                                                 const isExpanded = expandedItemIds.has(item.id);
@@ -2059,7 +2071,7 @@ const InventoryManagement = ({ user, profile }) => {
 
                                                 return (
                                                     <React.Fragment key={item.id}>
-                                                        <tr className="hover:bg-gray-50/70 dark:hover:bg-[#161F33]/30 align-top">
+                                                        <tr className="hover:bg-[var(--c3-teal-tint)]/70 align-top transition-colors">
                                                             <td className="py-3.5 px-4 max-w-md">
                                                                 <div className="flex items-start gap-2.5">
                                                                     <button

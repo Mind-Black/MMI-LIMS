@@ -826,7 +826,7 @@ const InfrastructureManagement = ({
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50/80 dark:bg-[#0B1120]/40 p-3 rounded-lg border dark:border-white/10/70">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50/80 dark:bg-[#0B1120]/40 p-3 rounded-lg border dark:border-white/10">
                                     <div className="min-w-0">
                                         <span className="text-gray-500 dark:text-gray-400 block">Tool Responsible</span>
                                         <div className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1 mt-0.5">
@@ -1018,10 +1018,10 @@ const InfrastructureManagement = ({
 
                                 return (
                                     <tr key={tool.id} className="hover:bg-teal-50/25 dark:hover:bg-teal-900/10 transition-colors">
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 font-mono text-gray-500 dark:text-gray-400 text-xs tabular-nums">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10 font-mono text-gray-500 dark:text-gray-400 text-xs tabular-nums">
                                             #{tool.id}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10">
                                             <div className="flex items-center gap-3">
                                                 <ToolThumbnail tool={tool} sizeClass="w-10 h-10" />
                                                 <div className="min-w-0">
@@ -1060,7 +1060,7 @@ const InfrastructureManagement = ({
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10">
                                             <div className="flex items-center gap-1.5 flex-wrap">
                                                 <span className="bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded text-xs font-semibold">
                                                     {tool.category}
@@ -1068,7 +1068,7 @@ const InfrastructureManagement = ({
                                                 <RateCategoryBadge rate={tool.rate_category} />
                                             </div>
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 text-xs">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10 text-xs">
                                             <div className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1">
                                                 <Icon className="fas fa-user-shield text-teal-700 dark:text-teal-400 text-[11px] shrink-0" />
                                                 <span>{respName}</span>
@@ -1084,7 +1084,7 @@ const InfrastructureManagement = ({
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 text-gray-700 dark:text-gray-300 text-xs">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10 text-gray-700 dark:text-gray-300 text-xs">
                                             {tool.location ? (
                                                 <span className="inline-flex items-center gap-1">
                                                     <Icon className="fas fa-map-marker-alt text-gray-400 text-[10px]" />
@@ -1094,7 +1094,7 @@ const InfrastructureManagement = ({
                                                 <span className="text-gray-400 italic">Unassigned</span>
                                             )}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10 whitespace-nowrap">
                                             <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${theme.pill}`}>
                                                 <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${theme.dot}`} />
                                                 <select
@@ -1109,7 +1109,7 @@ const InfrastructureManagement = ({
                                                 </select>
                                             </div>
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10 whitespace-nowrap">
                                             {tool.license_req ? (
                                                 <span className="text-teal-700 dark:text-teal-300 font-semibold text-xs inline-flex items-center gap-1 bg-teal-50 dark:bg-teal-900/25 px-2 py-0.5 rounded">
                                                     <Icon className="fas fa-check-circle text-[11px]" /> Required
@@ -1120,7 +1120,7 @@ const InfrastructureManagement = ({
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="p-3 border-b border-gray-100 dark:border-white/10/70 text-right whitespace-nowrap">
+                                        <td className="p-3 border-b border-gray-100 dark:border-white/10 text-right whitespace-nowrap">
                                             <div className="inline-flex justify-end gap-1.5">
                                                 <button
                                                     type="button"

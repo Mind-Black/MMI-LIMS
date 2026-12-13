@@ -11,7 +11,9 @@ import {
     isBookingPast,
     isBookingInProgress,
     getVilniusNow,
-    getRoundedEarlyEndSlot
+    getVilniusInstant,
+    getRoundedEarlyEndSlot,
+    groupBookings
 } from '../utils/bookingUtils';
 import ConfirmModal from './ConfirmModal';
 import RatePricingModal from './RatePricingModal';
@@ -104,8 +106,14 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
     const [reservationsTab, setReservationsTab] = useState('upcoming');
     const [adminMenuOpen, setAdminMenuOpen] = useState(false);
     const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+    const [nowTick, setNowTick] = useState(() => Date.now());
     const adminMenuRef = useRef(null);
     const profileMenuRef = useRef(null);
+
+    useEffect(() => {
+        const id = setInterval(() => setNowTick(Date.now()), 30000);
+        return () => clearInterval(id);
+    }, []);
 
     useEffect(() => {
         if (!adminMenuOpen && !profileMenuOpen) return;
@@ -369,13 +377,38 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
             }, 0);
     }, [myBookings, currentWeekStart]);
 
+    const toolById = useMemo(
+        () => new Map(tools.map(t => [String(t.id), t])),
+        [tools]
+    );
     const upcomingBookings = useMemo(() => myBookings.filter(b => !isBookingPast(b)), [myBookings]);
     const pastBookings = useMemo(() => myBookings.filter(b => isBookingPast(b)), [myBookings]);
-    const activeBooking = useMemo(
-        () => upcomingBookings.find(b => b.status === 'confirmed' && isBookingInProgress(b)) || null,
-        [upcomingBookings]
+    const groupedUpcoming = useMemo(() => {
+        return [...groupBookings(upcomingBookings)].sort((a, b) =>
+            `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`)
+        );
+    }, [upcomingBookings]);
+    const upcomingSessionsCount = groupedUpcoming.length;
+    const pastSessionsCount = useMemo(() => groupBookings(pastBookings).length, [pastBookings]);
+    const activeSession = useMemo(
+        () => groupedUpcoming.find(b => b.status === 'confirmed' && isBookingInProgress(b)) || null,
+        [groupedUpcoming]
     );
-    const heroBooking = activeBooking || nextBooking;
+    const heroSession = activeSession || groupedUpcoming[0] || nextBooking || null;
+    const activeSessionRemaining = useMemo(() => {
+        if (!activeSession) return '';
+        const endMs = activeSession.ends_at
+            ? new Date(activeSession.ends_at).getTime()
+            : getVilniusInstant(activeSession.date, activeSession.endTime || activeSession.end_time || '23:59');
+        if (isNaN(endMs)) return '';
+        const minsLeft = Math.max(0, Math.ceil((endMs - nowTick) / 60000));
+        if (minsLeft <= 0) return 'Ending now';
+        const hrs = Math.floor(minsLeft / 60);
+        const mins = minsLeft % 60;
+        if (hrs > 0 && mins > 0) return `${hrs}h ${mins}m left`;
+        if (hrs > 0) return `${hrs}h left`;
+        return `${mins}m left`;
+    }, [activeSession, nowTick]);
     const operationalToolsCount = useMemo(() => tools.filter(t => t.status === 'up').length, [tools]);
     const downTools = useMemo(() => tools.filter(t => t.status !== 'up'), [tools]);
     const inUseToolIds = useMemo(() => {
@@ -1301,30 +1334,37 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 </div>}
                 {/* TAB: DASHBOARD */}
                 {activeTab === 'dashboard' && (
-                    <div className="space-y-4 max-w-[1440px] mx-auto">
+                    <div className="space-y-4">
                         {/* Desktop Compact Horizontal Overview & Action Strip */}
                         <section aria-label="Dashboard summary" className="hidden lg:flex card px-5 py-3 items-center justify-between gap-4">
                             <div className="flex items-center min-w-0 divide-x divide-[var(--c3-divider)]">
                                 {/* Segment 1: Active Session / Next Reservation */}
                                 <div className="pr-5 min-w-0">
                                     <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">
-                                        {activeBooking ? 'Active Session' : 'Next Reservation'}
+                                        {activeSession ? 'Active Session' : 'Next Reservation'}
                                     </div>
-                                    <div className="mt-0.5 flex items-center gap-2 min-w-0">
-                                        {heroBooking ? (
+                                    <div className="mt-0.5 flex items-center gap-2 min-w-0 flex-wrap">
+                                        {heroSession ? (
                                             <>
-                                                <span className="font-semibold text-sm text-[var(--c3-ink)] truncate max-w-[210px]">
-                                                    {heroBooking.tool_name}
+                                                <span className="font-semibold text-sm text-[var(--c3-ink)] truncate max-w-[220px]">
+                                                    {heroSession.tool_name}
                                                 </span>
                                                 <span className="text-xs font-mono text-[var(--c3-secondary)] whitespace-nowrap">
-                                                    {heroBooking.date} · {heroBooking.time?.slice(0, 5)}
+                                                    {heroSession.date} · {(heroSession.startTime || heroSession.time || '').slice(0, 5)}–{(heroSession.endTime || heroSession.end_time || '').slice(0, 5)}
                                                 </span>
-                                                {activeBooking ? (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] border border-[var(--c3-teal-border)] whitespace-nowrap">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
-                                                        In Progress
-                                                    </span>
-                                                ) : heroBooking.status === 'pending_approval' ? (
+                                                {activeSession ? (
+                                                    <>
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] border border-[var(--c3-teal-border)] whitespace-nowrap">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
+                                                            In Progress
+                                                        </span>
+                                                        {activeSessionRemaining && (
+                                                            <span className="text-[11px] font-semibold text-[var(--c3-teal)] whitespace-nowrap">
+                                                                {activeSessionRemaining}
+                                                            </span>
+                                                        )}
+                                                    </>
+                                                ) : heroSession.status === 'pending_approval' ? (
                                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">
                                                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                                                         Pending Approval
@@ -1347,7 +1387,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                     <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">This Week</div>
                                     <div className="mt-0.5 flex items-baseline gap-1.5 text-xs text-[var(--c3-secondary)]">
                                         <strong className="text-sm font-semibold text-[var(--c3-ink)] font-mono">{thisWeekUserHours.toFixed(1)} hrs</strong>
-                                        <span>· {upcomingBookings.length} upcoming</span>
+                                        <span>· {upcomingSessionsCount} {upcomingSessionsCount === 1 ? 'session' : 'sessions'}</span>
                                     </div>
                                 </div>
 
@@ -1357,7 +1397,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                     <div className="mt-0.5 flex items-center gap-2 text-xs">
                                         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                            {operationalToolsCount}/{tools.length} Operational
+                                            {operationalToolsCount} / {tools.length} Operational
                                         </span>
                                         {totalPendingActions > 0 && (
                                             <button
@@ -1397,10 +1437,10 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                         <section aria-label="Mobile summary" className="lg:hidden card p-3 space-y-2.5">
                             <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--c3-secondary)] overflow-x-auto whitespace-nowrap">
                                 <span className="inline-flex items-center gap-1.5 min-w-0">
-                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeBooking ? 'bg-teal-500 animate-pulse' : 'bg-emerald-500'}`}></span>
+                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${activeSession ? 'bg-teal-500 animate-pulse' : 'bg-emerald-500'}`}></span>
                                     <span className="truncate max-w-[140px]">
-                                        {heroBooking ? (
-                                            <><strong className="text-[var(--c3-ink)]">{heroBooking.tool_name}</strong> · {heroBooking.time?.slice(0, 5)}</>
+                                        {heroSession ? (
+                                            <><strong className="text-[var(--c3-ink)]">{heroSession.tool_name}</strong> · {(heroSession.startTime || heroSession.time || '').slice(0, 5)}</>
                                         ) : 'No upcoming'}
                                     </span>
                                 </span>
@@ -1425,7 +1465,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                         </section>
 
                         {/* Main Workspace: Wide Weekly Calendar + Right Docked Inspector */}
-                        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-5 items-start">
+                        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
                             {/* Left Column: Weekly Reservation Calendar */}
                             <div className="min-w-0">
                                 <UserBookingsCalendar
@@ -1445,8 +1485,8 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                             {/* Right Docked Inspector Panel */}
                             <div className="flex flex-col gap-4 min-w-0">
                                 {/* Quick Book · Recent Tools */}
-                                <section className="card p-4">
-                                    <div className="flex items-center justify-between gap-2 mb-3">
+                                <section className="card p-0 overflow-hidden">
+                                    <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--c3-border)]">
                                         <h3 className="font-bold text-sm text-[var(--c3-ink)] flex items-center gap-1.5">
                                             <Icon className="fas fa-bolt text-amber-500 text-xs" />
                                             <span>Quick Book · Recent Tools</span>
@@ -1460,7 +1500,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                         </button>
                                     </div>
                                     {recentTools.length > 0 ? (
-                                        <div className="space-y-2">
+                                        <div className="divide-y divide-[var(--c3-border)]">
                                             {recentTools.map(tool => {
                                                 const isDown = tool.status !== 'up';
                                                 const isInUse = !isDown && inUseToolIds.has(String(tool.id));
@@ -1469,7 +1509,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                         type="button"
                                                         key={tool.id}
                                                         onClick={() => setSelectedTool(tool)}
-                                                        className="w-full bg-[var(--c3-surface-muted)]/60 hover:bg-[var(--c3-teal-tint)] p-2.5 rounded-lg border border-[var(--c3-border)] hover:border-[var(--c3-teal-border)] transition cursor-pointer flex items-center justify-between gap-2.5 group text-left"
+                                                        className="w-full px-4 py-2.5 hover:bg-[var(--c3-teal-tint)] transition cursor-pointer flex items-center justify-between gap-2.5 group text-left"
                                                     >
                                                         <div className="min-w-0 flex-1">
                                                             <div className="font-semibold text-xs text-[var(--c3-ink)] group-hover:text-[var(--c3-teal)] transition-colors truncate">
@@ -1489,7 +1529,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                             <span className={`w-1.5 h-1.5 rounded-full ${isDown ? 'bg-red-500' : isInUse ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
                                                             {isDown ? 'Maintenance' : isInUse ? 'In Use' : 'Available'}
                                                         </span>
-                                                        <span className="h-7 w-7 shrink-0 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] rounded-full flex items-center justify-center text-[var(--c3-teal)] group-hover:bg-[var(--c3-teal)] group-hover:text-white group-hover:border-[var(--c3-teal)] transition-colors">
+                                                        <span className="h-7 w-7 shrink-0 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] rounded-md flex items-center justify-center text-[var(--c3-teal)] group-hover:bg-[var(--c3-teal)] group-hover:text-white group-hover:border-[var(--c3-teal)] transition-colors">
                                                             <Icon className="fas fa-plus text-xs" />
                                                         </span>
                                                     </button>
@@ -1497,7 +1537,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                             })}
                                         </div>
                                     ) : (
-                                        <div className="text-[var(--c3-muted)] py-4 text-xs text-center">
+                                        <div className="text-[var(--c3-muted)] py-5 px-4 text-xs text-center">
                                             No recent equipment reservations.<br />
                                             <button type="button" onClick={() => handleNavigation('tools')} className="text-[var(--c3-teal)] underline font-semibold mt-1 cursor-pointer">
                                                 Browse full equipment catalog
@@ -1516,7 +1556,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                             onClick={() => setReservationsTab('upcoming')}
                                             className={`py-2.5 text-xs font-semibold transition-colors cursor-pointer ${reservationsTab === 'upcoming' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
                                         >
-                                            Upcoming ({upcomingBookings.length})
+                                            Upcoming ({upcomingSessionsCount})
                                         </button>
                                         <button
                                             type="button"
@@ -1525,14 +1565,16 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                             onClick={() => setReservationsTab('past')}
                                             className={`py-2.5 text-xs font-semibold transition-colors cursor-pointer ${reservationsTab === 'past' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
                                         >
-                                            Past ({pastBookings.length})
+                                            Past ({pastSessionsCount})
                                         </button>
                                     </div>
-                                    <div className="p-3 xl:max-h-[420px] xl:overflow-y-auto custom-scroll">
+                                    <div className="p-3 xl:max-h-[430px] xl:overflow-y-auto custom-scroll">
                                         {reservationsTab === 'upcoming' ? (
                                             <BookingList
                                                 bookings={upcomingBookings}
                                                 allBookings={allCalendarBookings}
+                                                toolMap={toolById}
+                                                defaultSort="soonest"
                                                 onCancel={initiateCancel}
                                                 onUpdate={handleUpdateBooking}
                                                 onEdit={handleBookingClick}
@@ -1543,6 +1585,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                 <BookingList
                                                     bookings={pastBookings}
                                                     allBookings={allCalendarBookings}
+                                                    toolMap={toolById}
                                                     onCancel={initiateCancel}
                                                     onUpdate={handleUpdateBooking}
                                                     onEdit={handleBookingClick}

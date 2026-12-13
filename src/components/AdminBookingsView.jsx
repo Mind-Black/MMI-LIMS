@@ -382,7 +382,7 @@ const AdminBookingsView = ({
                 </div>
 
                 {/* Collapsible on mobile (< md), always visible on md+ */}
-                <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} md:block pt-3 border-t border-gray-100 dark:border-white/10/70 space-y-3`}>
+                <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} md:block pt-3 border-t border-gray-100 dark:border-white/10 space-y-3`}>
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 mr-1">Quick range:</span>
                         {[
@@ -462,7 +462,7 @@ const AdminBookingsView = ({
 
                 {/* Active Filter Chips */}
                 {hasActiveFilters && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-white/10/70 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-100 dark:border-white/10 text-xs">
                         <span className="text-gray-500 dark:text-gray-400 font-medium mr-1">Active:</span>
                         {filterUserName.trim() && (
                             <button
@@ -619,7 +619,7 @@ const AdminBookingsView = ({
                                                 </div>
                                             </div>
 
-                                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-[#0B1120]/50 border border-gray-100 dark:border-white/10/70 text-xs">
+                                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-[#0B1120]/50 border border-gray-100 dark:border-white/10 text-xs">
                                                 <span className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                                                     <Icon className="fas fa-calendar-day text-teal-600 text-[11px]" />
                                                     <span>{formatDisplayDate(b.date)}</span>
@@ -775,7 +775,7 @@ const AdminBookingsView = ({
                                                     past ? 'opacity-80' : ''
                                                 }`}
                                             >
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10 whitespace-nowrap">
                                                     <div className="flex items-center gap-2">
                                                         <span className="font-semibold text-gray-900 dark:text-gray-100">
                                                             {formatDisplayDate(b.date)}
@@ -795,7 +795,7 @@ const AdminBookingsView = ({
                                                         <span className="text-gray-400">{b.date}</span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10">
                                                     <div className="font-semibold text-gray-900 dark:text-gray-100">
                                                         {b.tool_name}
                                                     </div>
@@ -805,7 +805,7 @@ const AdminBookingsView = ({
                                                         </span>
                                                     )}
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10">
                                                     <div className="flex items-center gap-2.5">
                                                         <span
                                                             aria-hidden="true"
@@ -818,13 +818,13 @@ const AdminBookingsView = ({
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 text-xs text-gray-600 dark:text-gray-300">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10 text-xs text-gray-600 dark:text-gray-300">
                                                     <span className="inline-flex items-center gap-1.5">
                                                         <Icon className="fas fa-folder text-gray-400 text-[11px]" />
                                                         <span>{b.project || 'General'}</span>
                                                     </span>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10 whitespace-nowrap">
                                                     <div className="flex items-center gap-1.5">
                                                         {pending ? (
                                                             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-700">
@@ -844,7 +844,7 @@ const AdminBookingsView = ({
                                                         )}
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10/70 text-right whitespace-nowrap">
+                                                <td className="px-4 py-3 border-b border-gray-100 dark:border-white/10 text-right whitespace-nowrap">
                                                     <div className="inline-flex items-center justify-end gap-1.5">
                                                         {pending && onConfirmApproval && onRejectApproval && (
                                                             <>

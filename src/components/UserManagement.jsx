@@ -856,7 +856,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-2 bg-gray-50/80 dark:bg-[#0B1120]/40 px-3 py-2 rounded-lg border border-gray-100 dark:border-white/10/70">
+                                        <div className="flex items-center justify-between gap-2 bg-gray-50/80 dark:bg-[#0B1120]/40 px-3 py-2 rounded-lg border border-gray-100 dark:border-white/10">
                                             <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Equipment:</span>
                                             <LicensePills licenses={u.licenses} toolLicenses={u.tool_licenses} />
                                         </div>
@@ -925,7 +925,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                         : 'hover:bg-gray-50 dark:hover:bg-[#161F33]/50'
                                                 }`}
                                             >
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10">
                                                     <div className="flex items-center gap-2.5 min-w-0">
                                                         <span
                                                             aria-hidden="true"
@@ -951,16 +951,16 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                     </div>
                                                 </td>
                                                 {!selectedUser && (
-                                                    <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 text-gray-600 dark:text-gray-400 text-xs">
+                                                    <td className="p-3.5 border-b border-gray-100 dark:border-white/10 text-gray-600 dark:text-gray-400 text-xs">
                                                         {u.job_title || <span className="text-gray-400 italic">—</span>}
                                                     </td>
                                                 )}
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10 whitespace-nowrap">
                                                     <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${roleBadge.className}`}>
                                                         {roleBadge.label}
                                                     </span>
                                                 </td>
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 whitespace-nowrap">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10 whitespace-nowrap">
                                                     {u.is_approved ? (
                                                         <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
                                                             Active
@@ -975,10 +975,10 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                         </button>
                                                     )}
                                                 </td>
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10">
                                                     <LicensePills licenses={u.licenses} toolLicenses={u.tool_licenses} />
                                                 </td>
-                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10/70 text-right whitespace-nowrap">
+                                                <td className="p-3.5 border-b border-gray-100 dark:border-white/10 text-right whitespace-nowrap">
                                                     <button
                                                         type="button"
                                                         onClick={() => toggleUserDetails(u)}
