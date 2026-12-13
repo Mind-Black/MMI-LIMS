@@ -5,8 +5,16 @@ import {
     isBookingInProgress,
     canFinishBookingEarly,
     isBookingStarted,
+    parseCalendarDate,
     timeToMinutes
 } from '../utils/bookingUtils';
+
+const formatBookingDate = (dateStr) => {
+    if (!dateStr) return '';
+    return parseCalendarDate(dateStr)
+        .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+        .replace(',', '');
+};
 
 const formatDurationLabel = (startTime, endTime) => {
     const mins = timeToMinutes(endTime) - timeToMinutes(startTime);
@@ -82,79 +90,77 @@ const BookingList = ({
                         return (
                             <div
                                 key={b.ids[0]}
-                                className={`rounded-xl border border-[var(--c3-border)] bg-[var(--c3-surface)] p-3.5 transition-all hover:border-[var(--c3-teal-border)] space-y-2.5 ${
+                                className={`rounded-[9px] border border-[var(--c3-border)] bg-[var(--c3-surface)] px-3 py-2.5 transition-all hover:border-[var(--c3-teal-border)] space-y-1.5 ${
                                     readOnly ? 'opacity-80 bg-[var(--c3-surface-muted)]/50' : ''
                                 }`}
                             >
                                 {/* Row 1: Tool Name + Status Pill */}
                                 <div className="flex items-start justify-between gap-2">
-                                    <span className={`font-bold text-sm leading-snug break-words min-w-0 ${readOnly ? 'text-[var(--c3-secondary)]' : 'text-[var(--c3-ink)]'}`}>
+                                    <span className={`font-semibold text-[13px] leading-snug break-words min-w-0 ${readOnly ? 'text-[var(--c3-secondary)]' : 'text-[var(--c3-ink)]'}`}>
                                         {b.tool_name}
                                     </span>
                                     {b.status === 'pending_approval' ? (
-                                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 rounded-full shrink-0" title="Waiting for Tool Responsible confirmation. Slot is tentatively held.">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#B45309] bg-[#FEF3C7] dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 rounded-full shrink-0" title="Waiting for Tool Responsible confirmation. Slot is tentatively held.">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#D97706] animate-pulse"></span>
                                             Pending Approval
                                         </span>
                                     ) : isBookingInProgress(b) ? (
-                                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--c3-teal)] bg-[var(--c3-teal-soft)] px-2 py-0.5 rounded-full border border-[var(--c3-teal-border)] shrink-0">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
+                                        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[var(--c3-teal)] bg-[var(--c3-teal-soft)] px-2 py-0.5 rounded-full shrink-0">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488] animate-pulse"></span>
                                             In Progress
                                         </span>
                                     ) : (
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 bg-blue-50 dark:bg-sky-950/50 dark:text-sky-300 px-2 py-0.5 rounded-full shrink-0">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                        <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-[#1D4ED8] bg-[#EFF6FF] dark:bg-sky-950/50 dark:text-sky-300 px-2 py-0.5 rounded-full shrink-0">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]"></span>
                                             Confirmed
                                         </span>
                                     )}
                                 </div>
 
                                 {/* Row 2: Date, Time & Project */}
-                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--c3-secondary)]">
+                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] text-[var(--c3-secondary)]">
                                     {isAdminView && (
-                                        <span className="font-semibold text-[var(--c3-ink)] flex items-center gap-1">
+                                        <span className="font-semibold text-[var(--c3-ink)] flex items-center gap-1 mr-1">
                                             <Icon className="fas fa-user text-[10px] text-[var(--c3-muted)]" />
                                             {b.user_name}
                                         </span>
                                     )}
-                                    <span className="font-medium">{b.date}</span>
-                                    <span className="font-mono">{b.startTime} – {b.endTime}</span>
-                                    <span className="min-w-0 break-words text-[var(--c3-muted)]">· {b.project || 'General'}</span>
+                                    <span>{formatBookingDate(b.date)},</span>
+                                    <time className="font-mono text-[10.75px]">{b.startTime}–{b.endTime}</time>
+                                    <span className="min-w-0 break-words">· {b.project || 'General'}</span>
                                 </div>
 
-                                {/* Row 3: Duration/Location left + Action Buttons right */}
+                                {/* Row 3: Duration/Location pill left + compact text Action Buttons right */}
                                 {!readOnly && (
-                                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--c3-border)] flex-wrap">
-                                        <span className="text-[11px] text-[var(--c3-muted)] font-mono truncate">
-                                            {durationLabel}{toolMeta?.location ? ` · ${toolMeta.location}` : ''}
+                                    <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#F4F7F6] dark:bg-[var(--c3-surface-muted)] text-[11px] text-[var(--c3-muted)] font-medium truncate max-w-[190px]">
+                                            <span className="font-mono font-semibold text-[var(--c3-secondary)]">{durationLabel}</span>
+                                            {toolMeta?.location ? ` · ${toolMeta.location}` : ''}
                                         </span>
                                         <div className="flex items-center gap-1.5 flex-wrap ml-auto">
                                             {onFinishEarly && canFinishBookingEarly(b) && (
                                                 <button
                                                     type="button"
                                                     onClick={() => onFinishEarly(b)}
-                                                    className="btn btn-sm btn-teal-soft min-h-[44px] sm:min-h-[30px] px-2.5 text-xs flex items-center gap-1 cursor-pointer"
+                                                    className="btn-teal-soft h-[34px] sm:h-[26px] px-2.5 rounded-[7px] text-[11.5px] font-semibold inline-flex items-center justify-center transition-colors cursor-pointer"
                                                 >
-                                                    <Icon className="fas fa-check-circle text-xs" />
-                                                    <span>Finish Early</span>
+                                                    Finish Early
                                                 </button>
                                             )}
                                             <button
                                                 type="button"
                                                 onClick={() => onEdit(b)}
-                                                className="btn btn-sm min-h-[44px] sm:min-h-[30px] px-2.5 text-xs flex items-center gap-1 cursor-pointer bg-[var(--c3-surface)] border border-[var(--c3-button-border)] text-[var(--c3-ink)] hover:bg-[var(--c3-teal-tint)]"
+                                                className="h-[34px] sm:h-[26px] px-2.5 rounded-[7px] text-[11.5px] font-medium inline-flex items-center justify-center bg-[var(--c3-surface)] border border-[var(--c3-button-border)] text-[var(--c3-ink)] hover:bg-[var(--c3-teal-tint)] transition-colors cursor-pointer"
                                             >
-                                                <Icon className="fas fa-edit text-xs" />
-                                                <span>Edit</span>
+                                                Edit
                                             </button>
                                             {(!isBookingStarted(b) || isAdminView) && (
                                                 <button
                                                     type="button"
                                                     onClick={() => onCancel(b.ids)}
-                                                    className="btn btn-sm min-h-[44px] sm:min-h-[30px] px-2.5 text-xs flex items-center gap-1 cursor-pointer btn-outline-danger"
+                                                    className="btn-outline-danger h-[34px] sm:h-[26px] px-2.5 rounded-[7px] text-[11.5px] font-medium inline-flex items-center justify-center transition-colors cursor-pointer"
                                                 >
-                                                    <Icon className={isAdminView ? "fas fa-trash-alt text-xs" : "fas fa-times text-xs"} />
-                                                    <span>{isAdminView ? 'Delete' : 'Cancel'}</span>
+                                                    {isAdminView ? 'Delete' : 'Cancel'}
                                                 </button>
                                             )}
                                         </div>

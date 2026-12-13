@@ -22,6 +22,8 @@
     --c3-teal-soft: #E6F5F3;
     --c3-teal-tint: #F2FAF9;
     --c3-teal-border: #B8E3DD;
+    --c3-event-elapsed: #D6EFEA;
+    --c3-event-remaining: #EDF9F7;
     accent-color: var(--c3-teal);
 }
 
@@ -41,6 +43,8 @@ html.dark {
     --c3-teal-soft: rgba(20, 184, 166, 0.16);
     --c3-teal-tint: rgba(20, 184, 166, 0.09);
     --c3-teal-border: rgba(20, 184, 166, 0.35);
+    --c3-event-elapsed: rgba(15, 118, 110, 0.42);
+    --c3-event-remaining: rgba(20, 184, 166, 0.16);
 }
 
 html:not(.dark) {

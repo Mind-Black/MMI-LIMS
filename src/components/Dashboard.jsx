@@ -13,7 +13,8 @@ import {
     getVilniusNow,
     getVilniusInstant,
     getRoundedEarlyEndSlot,
-    groupBookings
+    groupBookings,
+    parseCalendarDate
 } from '../utils/bookingUtils';
 import ConfirmModal from './ConfirmModal';
 import RatePricingModal from './RatePricingModal';
@@ -57,6 +58,11 @@ async function computeSha256(message) {
     const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function formatShortDate(dateStr) {
+    if (!dateStr) return '';
+    return parseCalendarDate(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
@@ -1067,11 +1073,9 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 <button
                     type="button"
                     onClick={() => handleNavigation('dashboard')}
-                    className="flex items-center gap-2.5 font-bold text-base xl:text-[17px] tracking-tight text-[var(--c3-ink)] shrink-0 cursor-pointer"
+                    className="flex items-center gap-2 font-bold text-[18px] tracking-[-0.02em] text-[var(--c3-ink)] shrink-0 cursor-pointer"
                 >
-                    <span className="w-8 h-8 rounded-lg bg-[var(--c3-teal-soft)] border border-[var(--c3-teal-border)] text-[var(--c3-teal)] flex items-center justify-center">
-                        <Icon className="fas fa-microscope text-base" />
-                    </span>
+                    <Icon className="fas fa-microscope text-xl text-[var(--c3-teal)]" />
                     <span>MMI-LIMS</span>
                 </button>
 
@@ -1169,9 +1173,9 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 <div className="ml-auto flex items-center gap-2 xl:gap-3 shrink-0">
                     <span
                         title={`Lab timezone: ${LAB_TIMEZONE}`}
-                        className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--c3-surface-muted)] border border-[var(--c3-border)] text-xs text-[var(--c3-secondary)] font-medium"
+                        className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F4F7F6] dark:bg-[var(--c3-surface-muted)] border border-[var(--c3-border)] text-xs text-[var(--c3-secondary)] font-medium"
                     >
-                        <Icon className="fas fa-clock text-[11px] text-[var(--c3-muted)]" />
+                        <Icon className="fas fa-globe text-[12px] text-[var(--c3-muted)]" />
                         <span>{LAB_TIMEZONE}</span>
                     </span>
 
@@ -1336,41 +1340,42 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                 {activeTab === 'dashboard' && (
                     <div className="space-y-4">
                         {/* Desktop Compact Horizontal Overview & Action Strip */}
-                        <section aria-label="Dashboard summary" className="hidden lg:flex card px-5 py-3 items-center justify-between gap-4">
+                        <section aria-label="Dashboard summary" className="hidden lg:flex card min-h-[68px] px-[22px] py-3 rounded-[12px] items-center justify-between gap-4">
                             <div className="flex items-center min-w-0 divide-x divide-[var(--c3-divider)]">
                                 {/* Segment 1: Active Session / Next Reservation */}
-                                <div className="pr-5 min-w-0">
-                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">
+                                <div className="pr-6 min-w-0">
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] leading-none text-[var(--c3-muted)]">
                                         {activeSession ? 'Active Session' : 'Next Reservation'}
                                     </div>
-                                    <div className="mt-0.5 flex items-center gap-2 min-w-0 flex-wrap">
+                                    <div className="mt-1 flex items-center gap-2 min-w-0 flex-wrap">
                                         {heroSession ? (
                                             <>
-                                                <span className="font-semibold text-sm text-[var(--c3-ink)] truncate max-w-[220px]">
+                                                <span className="font-semibold text-[13px] text-[var(--c3-ink)] truncate max-w-[220px]">
                                                     {heroSession.tool_name}
                                                 </span>
-                                                <span className="text-xs font-mono text-[var(--c3-secondary)] whitespace-nowrap">
-                                                    {heroSession.date} · {(heroSession.startTime || heroSession.time || '').slice(0, 5)}–{(heroSession.endTime || heroSession.end_time || '').slice(0, 5)}
-                                                </span>
+                                                <span className="text-xs text-[var(--c3-secondary)]">·</span>
+                                                <time className="text-[11.5px] font-mono text-[var(--c3-secondary)] whitespace-nowrap">
+                                                    {formatShortDate(heroSession.date)}, {(heroSession.startTime || heroSession.time || '').slice(0, 5)}–{(heroSession.endTime || heroSession.end_time || '').slice(0, 5)}
+                                                </time>
                                                 {activeSession ? (
                                                     <>
-                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] border border-[var(--c3-teal-border)] whitespace-nowrap">
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--c3-teal-soft)] text-[var(--c3-teal)] whitespace-nowrap">
                                                             <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse"></span>
                                                             In Progress
                                                         </span>
                                                         {activeSessionRemaining && (
-                                                            <span className="text-[11px] font-semibold text-[var(--c3-teal)] whitespace-nowrap">
+                                                            <span className="font-mono text-[11px] font-semibold text-[var(--c3-teal-dark)] dark:text-[var(--c3-teal)] whitespace-nowrap">
                                                                 {activeSessionRemaining}
                                                             </span>
                                                         )}
                                                     </>
                                                 ) : heroSession.status === 'pending_approval' ? (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">
                                                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                                                         Pending Approval
                                                     </span>
                                                 ) : (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-sky-950/60 dark:text-sky-300 whitespace-nowrap">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-blue-50 text-blue-700 dark:bg-sky-950/60 dark:text-sky-300 whitespace-nowrap">
                                                         <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
                                                         Confirmed
                                                     </span>
@@ -1383,27 +1388,29 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                 </div>
 
                                 {/* Segment 2: This Week */}
-                                <div className="px-5 shrink-0">
-                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">This Week</div>
-                                    <div className="mt-0.5 flex items-baseline gap-1.5 text-xs text-[var(--c3-secondary)]">
-                                        <strong className="text-sm font-semibold text-[var(--c3-ink)] font-mono">{thisWeekUserHours.toFixed(1)} hrs</strong>
+                                <div className="px-[22px] shrink-0">
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] leading-none text-[var(--c3-muted)]">This Week</div>
+                                    <div className="mt-1 flex items-baseline gap-1.5 text-xs text-[var(--c3-secondary)]">
+                                        <strong className="text-[13px] font-semibold text-[var(--c3-ink)]">{thisWeekUserHours.toFixed(1)} hours</strong>
                                         <span>· {upcomingSessionsCount} {upcomingSessionsCount === 1 ? 'session' : 'sessions'}</span>
                                     </div>
                                 </div>
 
                                 {/* Segment 3: Lab Status */}
-                                <div className="pl-5 shrink-0">
-                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--c3-muted)]">Lab Status</div>
-                                    <div className="mt-0.5 flex items-center gap-2 text-xs">
-                                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                            {operationalToolsCount} / {tools.length} Operational
+                                <div className="pl-[22px] shrink-0">
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] leading-none text-[var(--c3-muted)]">Lab Status</div>
+                                    <div className="mt-1 flex items-center gap-2 text-xs">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] dark:bg-emerald-400"></span>
+                                            <strong className="text-[13px] font-semibold text-[var(--c3-ink)]">
+                                                {operationalToolsCount} / {tools.length} Operational
+                                            </strong>
                                         </span>
                                         {totalPendingActions > 0 && (
                                             <button
                                                 type="button"
                                                 onClick={() => handleNavigation(profile?.access_level === 'admin' ? 'all_bookings' : 'tools')}
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hover:opacity-90 cursor-pointer"
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 hover:opacity-90 cursor-pointer"
                                             >
                                                 {totalPendingActions} Pending
                                             </button>
@@ -1416,7 +1423,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                 <button
                                     type="button"
                                     onClick={handleOpenCalendarModal}
-                                    className="btn btn-sm bg-[var(--c3-surface)] border border-[var(--c3-button-border)] text-[var(--c3-ink)] hover:bg-[var(--c3-teal-tint)] flex items-center gap-1.5 text-xs cursor-pointer"
+                                    className="btn h-9 rounded-[8px] px-3 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] text-[var(--c3-ink)] hover:bg-[var(--c3-teal-tint)] flex items-center gap-1.5 text-xs font-medium cursor-pointer"
                                     title="Subscribe to calendar feed (ICS)"
                                 >
                                     <Icon className="fas fa-calendar-plus text-[var(--c3-teal)]" />
@@ -1425,7 +1432,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                 <button
                                     type="button"
                                     onClick={() => handleNavigation('tools')}
-                                    className="btn btn-primary btn-sm flex items-center gap-1.5 text-xs cursor-pointer"
+                                    className="btn btn-primary h-9 rounded-[8px] px-3 flex items-center gap-1.5 text-xs cursor-pointer"
                                 >
                                     <Icon className="fas fa-plus text-xs" />
                                     <span>Browse & Book</span>
@@ -1465,9 +1472,9 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                         </section>
 
                         {/* Main Workspace: Wide Weekly Calendar + Right Docked Inspector */}
-                        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
+                        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_410px] gap-[18px] xl:h-[calc(100dvh-172px)] xl:min-h-[610px] items-stretch">
                             {/* Left Column: Weekly Reservation Calendar */}
-                            <div className="min-w-0">
+                            <div className="min-w-0 h-full">
                                 <UserBookingsCalendar
                                     bookings={myBookings}
                                     allBookings={allCalendarBookings}
@@ -1479,17 +1486,17 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                     onFinishEarly={initiateFinishEarly}
                                     lastUpdated={lastUpdated}
                                     onOpenCalendarSync={handleOpenCalendarModal}
+                                    userInitials={userInitials}
                                 />
                             </div>
 
                             {/* Right Docked Inspector Panel */}
-                            <div className="flex flex-col gap-4 min-w-0">
+                            <div className="flex flex-col gap-4 min-w-0 h-full">
                                 {/* Quick Book · Recent Tools */}
-                                <section className="card p-0 overflow-hidden">
-                                    <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--c3-border)]">
-                                        <h3 className="font-bold text-sm text-[var(--c3-ink)] flex items-center gap-1.5">
-                                            <Icon className="fas fa-bolt text-amber-500 text-xs" />
-                                            <span>Quick Book · Recent Tools</span>
+                                <section className="card rounded-[14px] px-[18px] py-4 shrink-0 overflow-hidden">
+                                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                                        <h3 className="font-semibold text-[15px] tracking-[-0.01em] text-[var(--c3-ink)]">
+                                            Quick Book · Recent Tools
                                         </h3>
                                         <button
                                             type="button"
@@ -1500,7 +1507,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                         </button>
                                     </div>
                                     {recentTools.length > 0 ? (
-                                        <div className="divide-y divide-[var(--c3-border)]">
+                                        <div className="divide-y divide-[#EFF3F1] dark:divide-white/[0.07]">
                                             {recentTools.map(tool => {
                                                 const isDown = tool.status !== 'up';
                                                 const isInUse = !isDown && inUseToolIds.has(String(tool.id));
@@ -1509,27 +1516,27 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                                         type="button"
                                                         key={tool.id}
                                                         onClick={() => setSelectedTool(tool)}
-                                                        className="w-full px-4 py-2.5 hover:bg-[var(--c3-teal-tint)] transition cursor-pointer flex items-center justify-between gap-2.5 group text-left"
+                                                        className="w-full py-2.5 min-h-[54px] hover:bg-[var(--c3-teal-tint)] -mx-2 px-2 rounded-lg transition cursor-pointer flex items-center justify-between gap-2.5 group text-left"
                                                     >
                                                         <div className="min-w-0 flex-1">
-                                                            <div className="font-semibold text-xs text-[var(--c3-ink)] group-hover:text-[var(--c3-teal)] transition-colors truncate">
+                                                            <div className="font-semibold text-[13.5px] text-[var(--c3-ink)] group-hover:text-[var(--c3-teal)] transition-colors truncate">
                                                                 {tool.name}
                                                             </div>
-                                                            <div className="text-[11px] text-[var(--c3-muted)] truncate">
+                                                            <div className="text-[11.5px] text-[var(--c3-muted)] truncate">
                                                                 {tool.category}{tool.location ? ` · ${tool.location}` : ''}
                                                             </div>
                                                         </div>
-                                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${
+                                                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
                                                             isDown
-                                                                ? 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+                                                                ? 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-800/60'
                                                                 : isInUse
-                                                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                                                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                                                    ? 'bg-[#FEF3C7] text-[#B45309] ring-1 ring-inset ring-[#FDE68A] dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/60'
+                                                                    : 'bg-[#ECFDF5] text-[#15803D] ring-1 ring-inset ring-[#BBF7D0] dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60'
                                                         }`}>
-                                                            <span className={`w-1.5 h-1.5 rounded-full ${isDown ? 'bg-red-500' : isInUse ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
+                                                            <span className={`w-1.5 h-1.5 rounded-full ${isDown ? 'bg-red-500' : isInUse ? 'bg-[#D97706]' : 'bg-[#16A34A]'}`}></span>
                                                             {isDown ? 'Maintenance' : isInUse ? 'In Use' : 'Available'}
                                                         </span>
-                                                        <span className="h-7 w-7 shrink-0 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] rounded-md flex items-center justify-center text-[var(--c3-teal)] group-hover:bg-[var(--c3-teal)] group-hover:text-white group-hover:border-[var(--c3-teal)] transition-colors">
+                                                        <span className="h-[30px] w-[30px] shrink-0 bg-[var(--c3-surface)] border border-[var(--c3-button-border)] rounded-[7px] flex items-center justify-center text-[var(--c3-teal)] group-hover:bg-[var(--c3-teal)] group-hover:text-white group-hover:border-[var(--c3-teal)] transition-colors">
                                                             <Icon className="fas fa-plus text-xs" />
                                                         </span>
                                                     </button>
@@ -1537,7 +1544,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                             })}
                                         </div>
                                     ) : (
-                                        <div className="text-[var(--c3-muted)] py-5 px-4 text-xs text-center">
+                                        <div className="text-[var(--c3-muted)] py-5 px-2 text-xs text-center">
                                             No recent equipment reservations.<br />
                                             <button type="button" onClick={() => handleNavigation('tools')} className="text-[var(--c3-teal)] underline font-semibold mt-1 cursor-pointer">
                                                 Browse full equipment catalog
@@ -1547,14 +1554,14 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                 </section>
 
                                 {/* Unified Tabbed Reservations Inspector: Upcoming (N) | Past */}
-                                <section className="card p-0 flex flex-col overflow-hidden">
-                                    <div role="tablist" aria-label="Reservations" className="grid grid-cols-2 border-b border-[var(--c3-border)] px-3 pt-1">
+                                <section className="card rounded-[14px] p-0 flex flex-col overflow-hidden xl:flex-1 xl:min-h-0">
+                                    <div role="tablist" aria-label="Reservations" className="h-[46px] shrink-0 grid grid-cols-2 border-b border-[var(--c3-border)] px-4">
                                         <button
                                             type="button"
                                             role="tab"
                                             aria-selected={reservationsTab === 'upcoming'}
                                             onClick={() => setReservationsTab('upcoming')}
-                                            className={`py-2.5 text-xs font-semibold transition-colors cursor-pointer ${reservationsTab === 'upcoming' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
+                                            className={`text-[13px] font-semibold transition-colors cursor-pointer ${reservationsTab === 'upcoming' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] font-medium hover:text-[var(--c3-ink)]'}`}
                                         >
                                             Upcoming ({upcomingSessionsCount})
                                         </button>
@@ -1563,12 +1570,12 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                             role="tab"
                                             aria-selected={reservationsTab === 'past'}
                                             onClick={() => setReservationsTab('past')}
-                                            className={`py-2.5 text-xs font-semibold transition-colors cursor-pointer ${reservationsTab === 'past' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] hover:text-[var(--c3-ink)]'}`}
+                                            className={`text-[13px] font-semibold transition-colors cursor-pointer ${reservationsTab === 'past' ? 'text-[var(--c3-teal)] shadow-[inset_0_-2px_0_var(--c3-teal)]' : 'text-[var(--c3-muted)] font-medium hover:text-[var(--c3-ink)]'}`}
                                         >
                                             Past ({pastSessionsCount})
                                         </button>
                                     </div>
-                                    <div className="p-3 xl:max-h-[430px] xl:overflow-y-auto custom-scroll">
+                                    <div className="p-3.5 sm:p-4 flex-1 min-h-0 xl:overflow-y-auto custom-scroll">
                                         {reservationsTab === 'upcoming' ? (
                                             <BookingList
                                                 bookings={upcomingBookings}

@@ -12,7 +12,7 @@ import {
     ArrowUp, ArrowDown, Ban, CheckCheck, Layers, LayoutGrid, Contact, Table,
     FlaskConical, Sparkles, Boxes, Disc, Package, PackagePlus, PackageMinus,
     RotateCcw, Flame, Skull, ShieldAlert, Thermometer, FileText, ClipboardList,
-    ExternalLink, CircleCheckBig, Box, AlertOctagon
+    ExternalLink, CircleCheckBig, Box, AlertOctagon, Globe
 } from 'lucide-react';
 
 const icons = {
@@ -108,7 +108,8 @@ const icons = {
     'fa-external-link-alt': ExternalLink,
     'fa-check-circle-big': CircleCheckBig,
     'fa-box': Box,
-    'fa-alert-octagon': AlertOctagon
+    'fa-alert-octagon': AlertOctagon,
+    'fa-globe': Globe
 };
 
 const Icon = ({ className = '', ...props }) => {
