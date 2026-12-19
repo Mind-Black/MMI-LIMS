@@ -265,7 +265,23 @@ test('Equipment List page keeps a single scroll container without document overf
         await page.goto('./?view=tools');
         const toolBtn = page.getByRole('button', { name: 'Equipment Tool 20 details' });
         await expect(toolBtn).toBeVisible();
+
+        const checkInnerVerticalOverflow = async () => {
+            const innerOverflows = await page.evaluate(() =>
+                Array.from(document.querySelectorAll('div[role="region"], section[aria-label="Equipment filters"] div.overflow-x-auto'))
+                    .map(el => ({
+                        label: el.getAttribute('aria-label') || el.className,
+                        scrollH: el.scrollHeight,
+                        clientH: el.clientHeight,
+                    }))
+                    .filter(m => m.scrollH > m.clientH)
+            );
+            expect(innerOverflows).toEqual([]);
+        };
+
+        await checkInnerVerticalOverflow();
         await toolBtn.click();
+        await checkInnerVerticalOverflow();
 
         const metrics = await page.evaluate(() => {
             const doc = document.documentElement;
@@ -287,6 +303,40 @@ test('Equipment List page keeps a single scroll container without document overf
         expect(metrics.mainScrollH).toBeGreaterThan(metrics.mainClientH);
         expect(metrics.mainScrollW).toBeLessThanOrEqual(metrics.mainClientW);
     }
+});
+
+test('pending action badge only counts items the user is authorized to review', async ({ page }) => {
+    const tools = [
+        { id: 1, name: 'Unowned Tool', category: 'Metrology', status: 'up', license_req: true, primary_responsible_id: '99999999-9999-9999-9999-999999999999', secondary_responsible_id: null },
+        { id: 2, name: 'Owned Tool', category: 'Imaging', status: 'up', license_req: true, primary_responsible_id: id, secondary_responsible_id: null },
+    ];
+    const pendingOther = {
+        id: 501, tool_id: 1, tool_name: 'Unowned Tool', user_id: '22222222-2222-2222-2222-222222222222',
+        user_name: 'Other User', project: 'Alpha', date: '2035-02-10', time: '10:00', end_time: '11:00',
+        starts_at: '2035-02-10T08:00:00Z', ends_at: '2035-02-10T09:00:00Z', status: 'pending_approval',
+        created_at: '2026-11-20T10:00:00Z',
+    };
+    const pendingOwned = {
+        id: 502, tool_id: 2, tool_name: 'Owned Tool', user_id: '22222222-2222-2222-2222-222222222222',
+        user_name: 'Other User', project: 'Beta', date: '2035-02-11', time: '10:00', end_time: '11:00',
+        starts_at: '2035-02-11T08:00:00Z', ends_at: '2035-02-11T09:00:00Z', status: 'pending_approval',
+        created_at: '2026-11-20T11:00:00Z',
+    };
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await session(page, true, { role: 'user', tools, bookings: [pendingOther] });
+    await page.goto('./');
+    await expect(page.getByRole('button', { name: /pending actions/i })).toHaveCount(0);
+    await expect(page.getByText(/1 Pending/i)).toHaveCount(0);
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await session(page, true, { role: 'user', tools, bookings: [pendingOther, pendingOwned] });
+    await page.goto('./');
+    const bell = page.getByRole('button', { name: '1 pending actions' });
+    await expect(bell).toBeVisible();
+    await bell.click();
+    await expect(page).toHaveURL(/view=tools/);
+    await expect(page.getByRole('button', { name: /Pending Approvals/i })).toContainText('1');
 });
 
 test('admin can promote and demote other approved users with confirmation, but cannot alter self, super-admin, or unapproved users',async({page})=>{

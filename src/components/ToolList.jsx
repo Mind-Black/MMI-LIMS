@@ -189,7 +189,7 @@ const AccessLevelBadge = ({ level, licenseReq, licenseRecord }) => {
     }
 };
 
-const ToolImage = ({ tool, className = "w-full h-44", rounded = "rounded-lg" }) => {
+const ToolImage = ({ tool, className = "w-full h-44", rounded = "rounded-lg", compact = false }) => {
     const toolImage = getToolImage(tool.id);
     if (tool.image_url) {
         return (
@@ -209,8 +209,18 @@ const ToolImage = ({ tool, className = "w-full h-44", rounded = "rounded-lg" }) 
             </div>
         );
     }
+    if (compact) {
+        return (
+            <div
+                aria-hidden="true"
+                className={`${className} bg-gray-100 dark:bg-[#111827] ${rounded} flex items-center justify-center text-gray-400 dark:text-gray-600 shrink-0 border dark:border-white/10 overflow-hidden`}
+            >
+                <Icon className="fas fa-camera text-base opacity-40" />
+            </div>
+        );
+    }
     return (
-        <div className={`${className} bg-gray-100 dark:bg-[#111827] ${rounded} flex items-center justify-center text-gray-400 dark:text-gray-600 shrink-0 border dark:border-white/10`}>
+        <div className={`${className} bg-gray-100 dark:bg-[#111827] ${rounded} flex items-center justify-center text-gray-400 dark:text-gray-600 shrink-0 border dark:border-white/10 overflow-hidden`}>
             <div className="text-center p-2">
                 <Icon className="fas fa-camera text-2xl mb-1 opacity-40" />
                 <div className="text-[10px] font-medium">No Image</div>
@@ -576,7 +586,7 @@ const ToolSection = ({
                         <article key={tool.id} className={`p-4 min-w-0 space-y-3 border-l-4 ${theme.border}`}>
                             <div className="flex justify-between gap-3 items-start">
                                 <div className="flex items-start gap-3 min-w-0 flex-1">
-                                    <ToolImage tool={tool} className="w-14 h-14 shrink-0" rounded="rounded-lg" />
+                                    <ToolImage tool={tool} className="w-14 h-14 shrink-0" rounded="rounded-lg" compact />
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <h3 className="font-bold text-gray-900 dark:text-gray-100 break-words">{tool.name}</h3>
@@ -764,7 +774,7 @@ const ToolSection = ({
                 <div className="hidden lg:block overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
                     <table className="w-full text-left border-separate border-spacing-0 text-sm">
                         <caption className="sr-only">{title}</caption>
-                        <thead className="bg-[var(--c3-surface-muted)]/70 sticky top-0 z-10 transition-colors">
+                        <thead className="bg-[var(--c3-surface-muted)]/70 transition-colors">
                             <tr>
                                 <th
                                     scope="col"
@@ -853,7 +863,7 @@ const ToolSection = ({
                                             </td>
                                             <td className="p-3 border-b border-gray-100 dark:border-white/10">
                                                 <div className="flex items-center gap-3">
-                                                    <ToolImage tool={tool} className="w-10 h-10 shrink-0" rounded="rounded-lg" />
+                                                    <ToolImage tool={tool} className="w-10 h-10 shrink-0" rounded="rounded-lg" compact />
                                                     <div className="min-w-0">
                                                         <div className="flex items-center gap-2 flex-wrap">
                                                             <button

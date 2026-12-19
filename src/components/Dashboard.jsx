@@ -15,6 +15,7 @@ import {
     getRoundedEarlyEndSlot,
     canFinishBookingEarly,
     groupBookings,
+    isToolResponsibleUser,
     parseCalendarDate
 } from '../utils/bookingUtils';
 import ConfirmModal from './ConfirmModal';
@@ -457,9 +458,17 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
         return (user?.email?.[0] || 'U').toUpperCase();
     }, [profile, user]);
 
-    const totalPendingActions = useMemo(() => {
-        return pendingRequests.length + pendingBookings.length;
-    }, [pendingRequests, pendingBookings]);
+    const reviewablePendingRequests = useMemo(() => {
+        if (profile?.access_level === 'admin') return pendingRequests;
+        return pendingRequests.filter(req => isToolResponsibleUser(toolById.get(String(req.tool_id)), profile));
+    }, [pendingRequests, toolById, profile]);
+
+    const reviewablePendingBookings = useMemo(() => {
+        if (profile?.access_level === 'admin') return pendingBookings;
+        return pendingBookings.filter(b => isToolResponsibleUser(toolById.get(String(b.tool_id)), profile));
+    }, [pendingBookings, toolById, profile]);
+
+    const totalPendingActions = reviewablePendingRequests.length + reviewablePendingBookings.length;
     const clearAdminFilters = () => {
         setFilterStartDate(''); setFilterEndDate(''); setFilterUserName(''); setFilterToolId(''); setFilterStatus('all');
     };
@@ -1714,8 +1723,8 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                                 setInfraModalOpen(true);
                             }}
                             onApplyTraining={setApplyModalTool}
-                            pendingRequests={pendingRequests}
-                            pendingBookings={pendingBookings}
+                            pendingRequests={reviewablePendingRequests}
+                            pendingBookings={reviewablePendingBookings}
                             onApproveRequest={handleApproveTrainingRequest}
                             onRejectRequest={handleRejectTrainingRequest}
                             onConfirmBooking={handleConfirmBookingApproval}
