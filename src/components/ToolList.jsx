@@ -3,6 +3,7 @@ import Icon from './Icon';
 import StatusBadge from './StatusBadge';
 import RateCategoryBadge from './RateCategoryBadge';
 import RatePricingModal from './RatePricingModal';
+import ToolLicensesModal from './ToolLicensesModal';
 import {
     checkBookingEligibility,
     getLicenseStatus,
@@ -112,11 +113,22 @@ const getToolAuthorization = (tool, profile) => {
     };
 };
 
-const AccessLevelBadge = ({ level, licenseReq, licenseRecord }) => {
+const AccessLevelBadge = ({ level, licenseReq, licenseRecord, isToolResponsible = false }) => {
     if (!licenseReq) {
         return (
             <span className="text-emerald-700 dark:text-emerald-300 text-xs font-bold bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap">
                 <Icon className="fas fa-door-open text-[11px]" /> Open Access
+            </span>
+        );
+    }
+
+    if (isToolResponsible) {
+        return (
+            <span
+                title="Automatically granted permanent Level III access as Tool Responsible."
+                className="text-emerald-700 dark:text-emerald-300 font-bold inline-flex items-center gap-1 text-xs bg-emerald-50 dark:bg-emerald-900/25 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-full whitespace-nowrap"
+            >
+                <Icon className="fas fa-user-shield text-[11px]" /> Level III: Responsible
             </span>
         );
     }
@@ -332,6 +344,7 @@ const ToolGridCard = ({
     level,
     licenseRecord,
     isAdmin,
+    isToolResponsible,
     isResponsible,
     canBook,
     isExpiredLevel2,
@@ -344,6 +357,7 @@ const ToolGridCard = ({
     onStatusChange,
     onBook,
     onApply,
+    onManageLicenses,
     onApproveRequest,
     onRejectRequest,
     onConfirmBooking,
@@ -391,7 +405,7 @@ const ToolGridCard = ({
 
                     <div className="mt-3 flex items-center justify-between gap-2">
                         <span className="text-xs text-gray-500 dark:text-gray-400">Access:</span>
-                        <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} />
+                        <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} isToolResponsible={isToolResponsible} />
                     </div>
 
                     {/* Tool Responsible snippet */}
@@ -439,6 +453,17 @@ const ToolGridCard = ({
                             <span>{expanded ? 'Less' : 'Details'}</span>
                             <Icon className={`fas ${expanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[10px]`} />
                         </button>
+                        {isResponsible && onManageLicenses && (
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm py-1 px-2.5 text-xs inline-flex items-center gap-1"
+                                onClick={() => onManageLicenses(tool)}
+                                title="Manage user license levels for this equipment"
+                            >
+                                <Icon className="fas fa-users-cog text-[11px]" />
+                                <span>Licenses</span>
+                            </button>
+                        )}
                         {isAdmin && (
                             <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${theme.pill}`}>
                                 <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${theme.dot}`} />
@@ -522,6 +547,7 @@ const ToolSection = ({
     onRejectRequest,
     onConfirmBooking,
     onRejectBooking,
+    onManageLicenses,
     onOpenPricingModal,
     hasActiveFilters = false,
     onClearFilters
@@ -572,10 +598,11 @@ const ToolSection = ({
             {/* Mobile Card View (< lg) */}
             <div className="lg:hidden divide-y dark:divide-white/10">
                 {sortedTools.map(tool => {
-                    const level = getToolAccessLevel(profile, tool.id);
+                    const isToolResp = isToolResponsibleUser(tool, profile);
+                    const level = getToolAccessLevel(profile, tool.id, tool);
                     const licenseRecord = getToolLicenseRecord(profile, tool.id);
                     const { canBook, isExpiredLevel2, reason: eligibilityReason } = getToolAuthorization(tool, profile);
-                    const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
+                    const isResponsible = isToolResp || isAdmin;
                     const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
                     const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
                     const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
@@ -616,7 +643,7 @@ const ToolSection = ({
 
                             <div className="flex items-center justify-between gap-2 text-sm">
                                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Access:</span>
-                                <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} />
+                                <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} isToolResponsible={isToolResp} />
                             </div>
 
                             <div className="bg-gray-50/80 dark:bg-[#0B1120]/40 p-2.5 rounded-lg border dark:border-white/10">
@@ -680,6 +707,17 @@ const ToolSection = ({
                                     <Icon className={`fas ${isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'} text-[10px]`} />
                                 </button>
 
+                                {isResponsible && onManageLicenses && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary btn-sm min-h-[44px] px-3 inline-flex items-center gap-1.5"
+                                        onClick={() => onManageLicenses(tool)}
+                                    >
+                                        <Icon className="fas fa-users-cog text-xs" />
+                                        <span>Manage Licenses</span>
+                                    </button>
+                                )}
+
                                 {canBook && (
                                     <button
                                         type="button"
@@ -732,10 +770,11 @@ const ToolSection = ({
             {viewMode === 'grid' && (
                 <div className="hidden lg:grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-4">
                     {sortedTools.map(tool => {
-                        const level = getToolAccessLevel(profile, tool.id);
+                        const isToolResp = isToolResponsibleUser(tool, profile);
+                        const level = getToolAccessLevel(profile, tool.id, tool);
                         const licenseRecord = getToolLicenseRecord(profile, tool.id);
                         const { canBook, isExpiredLevel2, reason: eligibilityReason } = getToolAuthorization(tool, profile);
-                        const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
+                        const isResponsible = isToolResp || isAdmin;
                         const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
                         const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
                         const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
@@ -747,6 +786,7 @@ const ToolSection = ({
                                 level={level}
                                 licenseRecord={licenseRecord}
                                 isAdmin={isAdmin}
+                                isToolResponsible={isToolResp}
                                 isResponsible={isResponsible}
                                 canBook={canBook}
                                 isExpiredLevel2={isExpiredLevel2}
@@ -759,6 +799,7 @@ const ToolSection = ({
                                 onStatusChange={onStatusChange}
                                 onBook={onBook}
                                 onApply={onApply}
+                                onManageLicenses={onManageLicenses}
                                 onApproveRequest={onApproveRequest}
                                 onRejectRequest={onRejectRequest}
                                 onConfirmBooking={onConfirmBooking}
@@ -845,10 +886,11 @@ const ToolSection = ({
                         </thead>
                         <tbody>
                             {sortedTools.map(tool => {
-                                const level = getToolAccessLevel(profile, tool.id);
+                                const isToolResp = isToolResponsibleUser(tool, profile);
+                                const level = getToolAccessLevel(profile, tool.id, tool);
                                 const licenseRecord = getToolLicenseRecord(profile, tool.id);
                                 const { canBook, isExpiredLevel2, reason: eligibilityReason } = getToolAuthorization(tool, profile);
-                                const isResponsible = isToolResponsibleUser(tool, profile) || isAdmin;
+                                const isResponsible = isToolResp || isAdmin;
                                 const toolPendingReqs = pendingRequestsByTool[tool.id] || [];
                                 const toolPendingBookings = pendingBookingsByTool[tool.id] || [];
                                 const pendingCount = isResponsible ? (toolPendingReqs.length + toolPendingBookings.length) : 0;
@@ -932,7 +974,7 @@ const ToolSection = ({
                                                 )}
                                             </td>
                                             <td className="p-3 border-b border-gray-100 dark:border-white/10 whitespace-nowrap">
-                                                <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} />
+                                                <AccessLevelBadge level={level} licenseReq={tool.license_req} licenseRecord={licenseRecord} isToolResponsible={isToolResp} />
                                             </td>
                                             <td className="p-3 border-b border-gray-100 dark:border-white/10 text-right whitespace-nowrap">
                                                 <div className="inline-flex justify-end gap-1.5">
@@ -1027,9 +1069,21 @@ const ToolSection = ({
                                                             </div>
 
                                                             <div className="border dark:border-white/10 rounded-lg p-3 bg-white dark:bg-[#111827]">
-                                                                <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                                                                    <Icon className="fas fa-id-badge text-teal-700 dark:text-teal-400" />
-                                                                    Tool Responsible Contact Details
+                                                                <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between gap-2 flex-wrap">
+                                                                    <span className="flex items-center gap-1.5">
+                                                                        <Icon className="fas fa-id-badge text-teal-700 dark:text-teal-400" />
+                                                                        Tool Responsible Contact Details
+                                                                    </span>
+                                                                    {isResponsible && onManageLicenses && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => onManageLicenses(tool)}
+                                                                            className="btn btn-secondary btn-sm py-1 px-2.5 text-xs normal-case tracking-normal inline-flex items-center gap-1.5"
+                                                                        >
+                                                                            <Icon className="fas fa-users-cog text-[var(--c3-teal)] text-xs" />
+                                                                            <span>Manage Licenses</span>
+                                                                        </button>
+                                                                    )}
                                                                 </div>
                                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                                     <div>
@@ -1095,13 +1149,15 @@ const ToolList = ({
     onApproveRequest,
     onRejectRequest,
     onConfirmBooking,
-    onRejectBooking
+    onRejectBooking,
+    onProfileRefresh
 }) => {
     const [filterCategory, setFilterCategory] = useState('All');
     const [filterRateCategory, setFilterRateCategory] = useState('All');
     const [filterStatus, setFilterStatus] = useState('All');
     const [filterAccess, setFilterAccess] = useState('all'); // 'all' | 'bookable' | 'pending' | 'needs_access'
     const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
+    const [licenseModalTool, setLicenseModalTool] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [expandedToolId, setExpandedToolId] = useState(null);
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -1155,7 +1211,7 @@ const ToolList = ({
 
     const isInTraining = (t) => {
         if (!t.license_req || isAuthorized(t)) return false;
-        return getToolAccessLevel(profile, t.id) === TOOL_ACCESS_LEVELS.LEVEL_1;
+        return getToolAccessLevel(profile, t.id, t) === TOOL_ACCESS_LEVELS.LEVEL_1;
     };
 
     const kpiStats = useMemo(() => {
@@ -1658,6 +1714,7 @@ const ToolList = ({
                 onRejectRequest={onRejectRequest}
                 onConfirmBooking={onConfirmBooking}
                 onRejectBooking={onRejectBooking}
+                onManageLicenses={setLicenseModalTool}
                 onOpenPricingModal={() => setIsPricingModalOpen(true)}
                 hasActiveFilters={hasActiveFilters}
                 onClearFilters={clearAllFilters}
@@ -1682,6 +1739,7 @@ const ToolList = ({
                     onRejectRequest={onRejectRequest}
                     onConfirmBooking={onConfirmBooking}
                     onRejectBooking={onRejectBooking}
+                    onManageLicenses={setLicenseModalTool}
                     onOpenPricingModal={() => setIsPricingModalOpen(true)}
                 />
             )}
@@ -1705,6 +1763,7 @@ const ToolList = ({
                     onRejectRequest={onRejectRequest}
                     onConfirmBooking={onConfirmBooking}
                     onRejectBooking={onRejectBooking}
+                    onManageLicenses={setLicenseModalTool}
                     onOpenPricingModal={() => setIsPricingModalOpen(true)}
                 />
             )}
@@ -1713,6 +1772,18 @@ const ToolList = ({
             <RatePricingModal
                 isOpen={isPricingModalOpen}
                 onClose={() => setIsPricingModalOpen(false)}
+            />
+
+            {/* Manage User Licenses Modal (Tool Responsible / Admin) */}
+            <ToolLicensesModal
+                isOpen={Boolean(licenseModalTool)}
+                tool={licenseModalTool}
+                onClose={() => setLicenseModalTool(null)}
+                onLicenseUpdated={(updatedUserId) => {
+                    if (profile?.id && updatedUserId === profile.id && onProfileRefresh) {
+                        onProfileRefresh({ background: true });
+                    }
+                }}
             />
         </div>
     );

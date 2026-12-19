@@ -855,3 +855,96 @@ test('Current half-hour slot booking: allows booking or moving into the current 
   )).rows[0].b;
   assert.equal(movedBooking.time.slice(0, 5), slots.cur_start);
 });
+
+test('Tool Responsible automatically receives non-expiring Level III license and can manage other users licenses', async (t) => {
+  const db = await setup();
+  t.after(() => db.close());
+
+  for (const [uid, email] of [[A, 'admin-tr@example.com'], [B, 'resp-tr@example.com'], [C, 'member-tr@example.com'], [D, 'sec-tr@example.com']]) {
+    await db.query(`INSERT INTO auth.users(id, email) VALUES ($1, $2)`, [uid, email]);
+    await db.query(
+      `INSERT INTO profiles(id, is_approved, access_level, first_name, last_name)
+       VALUES ($1, true, $2, 'User', 'Test')
+       ON CONFLICT (id) DO UPDATE SET is_approved = true, access_level = EXCLUDED.access_level`,
+      [uid, uid === A ? 'admin' : 'user']
+    );
+  }
+
+  // Ensure tools 1 and 2 exist and require a license; initially B and D have no license on tool 1
+  await db.query(`UPDATE tools SET license_req = true, status = 'up', primary_responsible_id = NULL, secondary_responsible_id = NULL WHERE id IN (1, 2)`);
+  await db.query(`DELETE FROM user_tool_licenses WHERE tool_id IN (1, 2) AND user_id IN ($1, $2, $3)`, [B, C, D]);
+
+  // Give D an expiring level_1 license on tool 1 before promoting them to secondary responsible
+  await db.query(
+    `INSERT INTO user_tool_licenses(user_id, tool_id, level, expires_at)
+     VALUES ($1, 1, 'level_1', now() - interval '1 day')`,
+    [D]
+  );
+
+  // Assign B (primary) and D (secondary) as responsibles for tool 1
+  await db.query(
+    `UPDATE tools SET primary_responsible_id = $1, secondary_responsible_id = $2 WHERE id = 1`,
+    [B, D]
+  );
+
+  // Both B and D automatically get permanent level_3 in user_tool_licenses and profiles.licenses
+  const licRows = (await db.query(
+    `SELECT user_id, level, expires_at FROM user_tool_licenses WHERE tool_id = 1 AND user_id IN ($1, $2) ORDER BY user_id`,
+    [B, D]
+  )).rows;
+  assert.equal(licRows.length, 2);
+  for (const row of licRows) {
+    assert.equal(row.level, 'level_3');
+    assert.equal(row.expires_at, null);
+  }
+
+  const profileB = (await db.query(`SELECT licenses FROM profiles WHERE id = $1`, [B])).rows[0];
+  assert.equal(profileB.licenses['1'], 'level_3');
+  const profileD = (await db.query(`SELECT licenses FROM profiles WHERE id = $1`, [D])).rows[0];
+  assert.equal(profileD.licenses['1'], 'level_3');
+
+  // Effective access level is level_3 even if row were tampered with / removed
+  await actor(db, B);
+  const effB = (await db.query(`SELECT get_effective_tool_access_level($1, 1) AS lvl`, [B])).rows[0].lvl;
+  assert.equal(effB, 'level_3');
+
+  // Primary responsible B can directly book tool 1 as confirmed
+  const targetDate = (await db.query(`SELECT (now() AT TIME ZONE 'Europe/Vilnius')::date + 2 AS d`)).rows[0].d;
+  const booked = (await db.query(
+    `SELECT * FROM create_bookings($1)`,
+    [JSON.stringify([{ tool_id: 1, project: 'General', date: targetDate, time: '10:00', end_time: '11:00' }])]
+  )).rows[0];
+  assert.equal(booked.status, 'confirmed');
+
+  // Tool responsible B can change another user C's license level on tool 1
+  const updatedC = (await db.query(
+    `SELECT set_user_tool_license($1, 1, 'level_2') AS res`,
+    [C]
+  )).rows[0].res;
+  assert.equal(updatedC.licenses['1'], 'level_2');
+  assert.equal(updatedC.license.level, 'level_2');
+
+  // Tool responsible B CANNOT change user C's license on tool 2 (not responsible)
+  await assert.rejects(
+    db.query(`SELECT set_user_tool_license($1, 2, 'level_3')`, [C]),
+    err => err.code === '42501'
+  );
+
+  // Neither responsible B nor admin A can downgrade/revoke D or B while assigned as Tool Responsible
+  await assert.rejects(
+    db.query(`SELECT set_user_tool_license($1, 1, 'level_2')`, [D]),
+    err => err.code === '22023' && /Tool responsible automatically holds Level III/.test(err.message)
+  );
+  await actor(db, A);
+  await assert.rejects(
+    db.query(`SELECT set_user_tool_license($1, 1, 'none')`, [B]),
+    err => err.code === '22023' && /Tool responsible automatically holds Level III/.test(err.message)
+  );
+
+  // Updating responsible's level_3 with an expiry keeps expires_at = NULL
+  const keepPerm = (await db.query(
+    `SELECT set_user_tool_license_with_expiry($1, 1, 'level_3', now() + interval '30 days', false) AS res`,
+    [B]
+  )).rows[0].res;
+  assert.equal(keepPerm.license.expires_at, null);
+});

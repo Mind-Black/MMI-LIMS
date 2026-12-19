@@ -609,4 +609,40 @@ test('validateToolBookingQuotas enforces all 4 rules, exact boundaries, batch in
     );
 });
 
+test('Tool Responsible automatically gets Level III access and booking eligibility', () => {
+    const tool = {
+        id: 7,
+        name: 'ALD System',
+        license_req: true,
+        status: 'up',
+        primary_responsible_id: 'resp-1',
+        secondary_responsible_id: 'resp-2'
+    };
+    const now = new Date('2026-06-01T12:00:00Z');
+
+    const primaryNoLicense = { id: 'resp-1', access_level: 'user', is_approved: true, licenses: {} };
+    const secondaryExpiredL3 = {
+        id: 'resp-2',
+        access_level: 'user',
+        is_approved: true,
+        licenses: { '7': 'level_3' },
+        tool_licenses: { '7': { level: 'level_3', expires_at: '2025-01-01T00:00:00Z' } }
+    };
+
+    assert.strictEqual(getToolAccessLevel(primaryNoLicense, 7, tool), TOOL_ACCESS_LEVELS.LEVEL_3);
+    assert.strictEqual(getToolAccessLevel(secondaryExpiredL3, 7, tool), TOOL_ACCESS_LEVELS.LEVEL_3);
+
+    const elig1 = checkBookingEligibility(tool, primaryNoLicense, false, now);
+    assert.strictEqual(elig1.canBook, true);
+    assert.strictEqual(elig1.level, TOOL_ACCESS_LEVELS.LEVEL_3);
+    assert.strictEqual(elig1.requiresConfirmation, false);
+    assert.strictEqual(elig1.isExpired, false);
+
+    const elig2 = checkBookingEligibility(tool, secondaryExpiredL3, false, now);
+    assert.strictEqual(elig2.canBook, true);
+    assert.strictEqual(elig2.level, TOOL_ACCESS_LEVELS.LEVEL_3);
+    assert.strictEqual(elig2.requiresConfirmation, false);
+    assert.strictEqual(elig2.isExpired, false);
+});
+
 

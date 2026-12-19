@@ -353,12 +353,17 @@ export const getLicenseStatus = (licenseRecord, nowDate = new Date()) => {
 
 /**
  * Resolves a user's raw access level for a tool from profile.licenses (or profile.tool_licenses).
+ * Tool Responsibles (when `tool` is supplied) automatically hold Level III access.
  * Supports:
  * - Object format: { "1": "level_2" }
  * - Array format (legacy backwards compatibility): ["1", 2] -> 'level_3'
  */
-export const getToolAccessLevel = (profile, toolId) => {
+export const getToolAccessLevel = (profile, toolId, tool = null) => {
     if (!profile || toolId == null) return TOOL_ACCESS_LEVELS.NONE;
+
+    if (tool && isToolResponsibleUser(tool, profile)) {
+        return TOOL_ACCESS_LEVELS.LEVEL_3;
+    }
 
     const record = profile.tool_licenses?.[toolId] || profile.tool_licenses?.[String(toolId)];
     if (record?.level && Object.values(TOOL_ACCESS_LEVELS).includes(record.level)) {
@@ -416,6 +421,19 @@ export const checkBookingEligibility = (tool, profile, isAdminOverride = false, 
     }
     if (!tool.license_req) {
         return { canBook: true, level: TOOL_ACCESS_LEVELS.LEVEL_3, requiresConfirmation: false, reason: null };
+    }
+    if (isToolResponsibleUser(tool, profile)) {
+        return {
+            canBook: true,
+            level: TOOL_ACCESS_LEVELS.LEVEL_3,
+            rawLevel: TOOL_ACCESS_LEVELS.LEVEL_3,
+            isExpired: false,
+            isExpiringSoon: false,
+            expiresAt: null,
+            daysRemaining: null,
+            requiresConfirmation: false,
+            reason: null
+        };
     }
 
     const licenseRecord = profile?.tool_licenses?.[tool.id] || profile?.tool_licenses?.[String(tool.id)];

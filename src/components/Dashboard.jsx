@@ -1729,6 +1729,7 @@ const Dashboard = ({ user, profile, onLogout, onProfileRefresh }) => {
                             onRejectRequest={handleRejectTrainingRequest}
                             onConfirmBooking={handleConfirmBookingApproval}
                             onRejectBooking={handleRejectBookingApproval}
+                            onProfileRefresh={onProfileRefresh}
                         />
                     )}
 

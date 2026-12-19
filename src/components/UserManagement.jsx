@@ -202,7 +202,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
             .filter(tool => !query || [tool.name, tool.id, tool.category].some(
                 value => String(value ?? '').toLowerCase().includes(query)
             ))
-            .map(tool => ({ tool, currentLevel: getToolAccessLevel(selectedUser, tool.id) }))
+            .map(tool => ({ tool, currentLevel: getToolAccessLevel(selectedUser, tool.id, tool) }))
             .filter(({ currentLevel }) => {
                 if (licenseFilter === 'licensed') return currentLevel !== TOOL_ACCESS_LEVELS.NONE;
                 if (licenseFilter === 'unlicensed') return currentLevel === TOOL_ACCESS_LEVELS.NONE;
@@ -1175,7 +1175,8 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                 const savedExpiryDate = formatExpiryDate(licenseStatus?.expiresAt);
                                                 const draftExpiryDate = expiryDrafts[toolKey] !== undefined ? expiryDrafts[toolKey] : savedExpiryDate;
                                                 const canManage = canManageTool(tool);
-                                                const showRecertify = canManage && currentLevel !== TOOL_ACCESS_LEVELS.NONE && (
+                                                const isTargetResponsible = isToolResponsibleUser(tool, selectedUser);
+                                                const showRecertify = canManage && !isTargetResponsible && currentLevel !== TOOL_ACCESS_LEVELS.NONE && (
                                                     Boolean(licenseStatus?.expiresAt) ||
                                                     currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 ||
                                                     currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3
@@ -1206,7 +1207,13 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                                 </span>
                                                             </div>
                                                             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                                                                {licenseStatus && (
+                                                                {isTargetResponsible && (
+                                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60">
+                                                                        <Icon className="fas fa-user-shield text-[10px]" />
+                                                                        Tool Responsible · Auto Level III
+                                                                    </span>
+                                                                )}
+                                                                {!isTargetResponsible && licenseStatus && (
                                                                     licenseStatus.isExpired ? (
                                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
                                                                             <Icon className="fas fa-exclamation-circle text-[10px]" />
@@ -1239,43 +1246,43 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white dark:bg-[#0B1120] p-1.5 rounded-lg border dark:border-white/10 text-xs">
                                                             <button
                                                                 type="button"
-                                                                disabled={savingLicense}
+                                                                disabled={savingLicense || !canManage || isTargetResponsible}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.NONE}
                                                                 onClick={() => applyTier(TOOL_ACCESS_LEVELS.NONE)}
-                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.NONE ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#161F33]'}`}
-                                                                title="No access granted"
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${currentLevel === TOOL_ACCESS_LEVELS.NONE ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-[#161F33]'}`}
+                                                                title={isTargetResponsible ? 'Tool responsible automatically holds Level III access' : 'No access granted'}
                                                             >
                                                                 None
                                                             </button>
                                                             <button
                                                                 type="button"
-                                                                disabled={savingLicense}
+                                                                disabled={savingLicense || !canManage || isTargetResponsible}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1}
                                                                 onClick={() => applyTier(TOOL_ACCESS_LEVELS.LEVEL_1)}
-                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-amber-50 dark:hover:bg-amber-900/20'}`}
-                                                                title="Level I: Undergoing training (No booking permitted)"
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_1 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-amber-50 dark:hover:bg-amber-900/20'}`}
+                                                                title={isTargetResponsible ? 'Tool responsible automatically holds Level III access' : 'Level I: Undergoing training (No booking permitted)'}
                                                             >
                                                                 <Icon className="fas fa-user-graduate text-[10px]" />
                                                                 Level I
                                                             </button>
                                                             <button
                                                                 type="button"
-                                                                disabled={savingLicense}
+                                                                disabled={savingLicense || !canManage || isTargetResponsible}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2}
                                                                 onClick={() => applyTier(TOOL_ACCESS_LEVELS.LEVEL_2)}
-                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}
-                                                                title="Level II: Supervised (Booking holds slot tentatively, requires Tool Responsible confirmation)"
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_2 ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}
+                                                                title={isTargetResponsible ? 'Tool responsible automatically holds Level III access' : 'Level II: Supervised (Booking holds slot tentatively, requires Tool Responsible confirmation)'}
                                                             >
                                                                 <Icon className="fas fa-user-check text-[10px]" />
                                                                 Level II
                                                             </button>
                                                             <button
                                                                 type="button"
-                                                                disabled={savingLicense}
+                                                                disabled={savingLicense || !canManage || isTargetResponsible}
                                                                 aria-pressed={currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3}
                                                                 onClick={() => applyTier(TOOL_ACCESS_LEVELS.LEVEL_3)}
-                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3 ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-green-50 dark:hover:bg-green-900/20'}`}
-                                                                title="Level III: Independent operator (Direct booking permitted)"
+                                                                className={`min-h-[44px] sm:min-h-[36px] py-2 sm:py-1.5 px-2 rounded font-medium transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${currentLevel === TOOL_ACCESS_LEVELS.LEVEL_3 ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 font-bold shadow-xs' : 'text-gray-600 dark:text-gray-400 hover:bg-green-50 dark:hover:bg-green-900/20'}`}
+                                                                title={isTargetResponsible ? 'Tool responsible automatically holds permanent Level III access' : 'Level III: Independent operator (Direct booking permitted)'}
                                                             >
                                                                 <Icon className="fas fa-award text-[10px]" />
                                                                 Level III
@@ -1283,7 +1290,7 @@ const UserManagement = ({ tools = [], currentUser, onProfileUpdate }) => {
                                                         </div>
 
                                                         {/* Expiry & Recertification Controls */}
-                                                        {currentLevel !== TOOL_ACCESS_LEVELS.NONE && canManage && (
+                                                        {!isTargetResponsible && currentLevel !== TOOL_ACCESS_LEVELS.NONE && canManage && (
                                                             <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
                                                                 <label
                                                                     htmlFor={`license-expiry-${tool.id}`}

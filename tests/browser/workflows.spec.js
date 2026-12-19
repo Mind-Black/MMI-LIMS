@@ -339,6 +339,82 @@ test('pending action badge only counts items the user is authorized to review', 
     await expect(page.getByRole('button', { name: /Pending Approvals/i })).toContainText('1');
 });
 
+test('non-admin tool responsible sees automatic Level III and can update another user license', async ({ page }) => {
+    const otherUser = {
+        id: '22222222-2222-2222-2222-222222222222',
+        first_name: 'Lab',
+        last_name: 'Researcher',
+        email: 'researcher@example.com',
+        job_title: 'PhD Student',
+        access_level: 'user',
+        is_approved: true,
+        licenses: {},
+    };
+    const selfProfile = {
+        id,
+        first_name: 'Test',
+        last_name: 'Member',
+        email: 'a@example.com',
+        job_title: 'Scientist',
+        access_level: 'user',
+        is_approved: true,
+        licenses: {},
+    };
+    const tools = [
+        { id: 1, name: 'Unowned Tool', category: 'Metrology', status: 'up', license_req: true, primary_responsible_id: '99999999-9999-9999-9999-999999999999', secondary_responsible_id: null },
+        { id: 2, name: 'Owned Tool', category: 'Imaging', status: 'up', license_req: true, primary_responsible_id: id, secondary_responsible_id: null },
+    ];
+
+    let savedLicense = null;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(() => localStorage.setItem('mmi_tutorial_seen', 'true'));
+    await page.addInitScript(({ id }) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify({ access_token: 'test-token', refresh_token: 'refresh', expires_at: 4102444800, expires_in: 3600, token_type: 'bearer', user: { id, email: 'a@example.com', aud: 'authenticated' } })), { id });
+    await page.route('http://localhost:54321/**', async route => {
+        const url = new URL(route.request().url());
+        const path = url.pathname;
+        let body = [];
+        if (path.includes('profiles')) {
+            const single = route.request().headers().accept?.includes('vnd.pgrst.object');
+            body = single ? selfProfile : [selfProfile, otherUser];
+        } else if (path.includes('/rest/v1/user_tool_licenses')) {
+            body = [];
+        } else if (path.includes('tools')) {
+            body = tools;
+        } else if (path.includes('set_user_tool_license')) {
+            savedLicense = route.request().postDataJSON();
+            body = { licenses: { 2: savedLicense.p_level }, license: { user_id: savedLicense.p_user_id, tool_id: savedLicense.p_tool_id, level: savedLicense.p_level, granted_at: new Date().toISOString(), expires_at: null, granted_by: id, updated_at: new Date().toISOString() } };
+        } else if (path.includes('has_calendar_token')) {
+            body = false;
+        } else if (path.includes('auth/v1/user')) {
+            body = { id, email: 'a@example.com' };
+        }
+        await route.fulfill({ json: body, headers: { 'Access-Control-Allow-Origin': '*' } });
+    });
+
+    await page.goto('./?view=tools');
+    await expect(page.getByRole('region', { name: 'My Authorized Equipment' }).getByText('Level III: Responsible')).toBeVisible();
+
+    // Unowned tool does NOT expose Manage Licenses
+    await page.getByRole('button', { name: 'Unowned Tool details', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Manage Licenses' })).toHaveCount(0);
+
+    // Owned tool exposes Manage Licenses and allows updating another user
+    await page.getByRole('button', { name: 'Owned Tool details', exact: true }).click();
+    await page.getByRole('button', { name: 'Manage Licenses' }).click();
+
+    const dialog = page.getByRole('dialog', { name: /Manage Licenses/i });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Tool Responsible · Auto Level III')).toBeVisible();
+
+    const otherRow = dialog.getByRole('listitem').filter({ hasText: 'Lab Researcher' });
+    await otherRow.getByRole('button', { name: 'Level III', exact: true }).click();
+    await expect.poll(() => savedLicense).toMatchObject({
+        p_user_id: otherUser.id,
+        p_tool_id: 2,
+        p_level: 'level_3',
+    });
+});
+
 test('admin can promote and demote other approved users with confirmation, but cannot alter self, super-admin, or unapproved users',async({page})=>{
  const member={id:'22222222-2222-2222-2222-222222222222',first_name:'Lab',last_name:'Member',email:'member@example.com',access_level:'user',is_approved:true,is_super_admin:false,licenses:{},projects:[]};
  const pending={id:'33333333-3333-3333-3333-333333333333',first_name:'Pending',last_name:'User',email:'pending@example.com',access_level:'user',is_approved:false,is_super_admin:false,licenses:{},projects:[]};
